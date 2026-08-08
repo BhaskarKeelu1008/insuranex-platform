@@ -1,0 +1,44 @@
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+
+import { AuditModule } from './audit/audit.module';
+import { AuthModule } from './auth/auth.module';
+import { AuthGuard } from './auth/auth.guard';
+import { PermissionsGuard } from './auth/permissions.guard';
+import { AuthorizationModule } from './authorization/authorization.module';
+import { GlobalExceptionFilter } from './common/global-exception.filter';
+import { RequestContextMiddleware } from './common/request-context.middleware';
+import { DatabaseModule } from './database/database.module';
+import { HealthModule } from './health/health.module';
+import { PermissionsModule } from './permissions/permissions.module';
+import { RolesModule } from './roles/roles.module';
+import { UsersModule } from './users/users.module';
+import { ConfigurationModule } from './configuration/configuration.module';
+import { ExperienceModule } from './experience/experience.module';
+import { FormsModule } from './forms/forms.module';
+
+@Module({
+  imports: [
+    DatabaseModule,
+    AuditModule,
+    AuthorizationModule,
+    AuthModule,
+    HealthModule,
+    UsersModule,
+    RolesModule,
+    PermissionsModule,
+    ConfigurationModule,
+    ExperienceModule,
+    FormsModule,
+  ],
+  providers: [
+    { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+    { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: PermissionsGuard },
+  ],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestContextMiddleware).forRoutes('*');
+  }
+}

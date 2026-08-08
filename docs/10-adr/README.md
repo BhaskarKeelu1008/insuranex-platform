@@ -1,0 +1,16 @@
+# ADR Index
+
+Architecture Decision Records for InsuraNex.
+
+| ADR | Title | Status |
+|-----|-------|--------|
+| [001](./001-modular-monolith-pnpm.md) | Modular monolith with pnpm workspaces | Accepted |
+| [002](./002-nestjs-api.md) | NestJS for the API application | Accepted |
+| [003](./003-frontend-stack.md) | React + Vite + Tailwind + RHF + Zod | Accepted |
+| [004](./004-postgresql-jsonb.md) | PostgreSQL with controlled JSONB | Accepted |
+| [005](./005-ai-tool-boundary.md) | Model-agnostic AI gateway with mandatory tools | Accepted |
+| [006](./006-config-txn-separation.md) | Configuration and transaction separation | Accepted |
+| [007](./007-database-tool.md) | Database access tool (Drizzle ORM) | Accepted |
+| [008](./008-tenant-isolation.md) | Tenant isolation (app-level first; RLS later) | Accepted |
+
+New ADRs must be numbered monotonically and linked here.

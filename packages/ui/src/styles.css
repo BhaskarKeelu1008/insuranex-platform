@@ -1,0 +1,39 @@
+.inx-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  color: #0f172a;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #dbeafe 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #e2e8f0 0%, transparent 50%),
+    #f8fafc;
+}
+
+.inx-shell__header {
+  padding: 3rem 1.5rem 1rem;
+  max-width: 48rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.inx-shell__title {
+  margin: 0;
+  font-size: clamp(2rem, 4vw, 3rem);
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+.inx-shell__subtitle {
+  margin: 0.75rem 0 0;
+  font-size: 1.125rem;
+  color: #475569;
+  line-height: 1.5;
+}
+
+.inx-shell__main {
+  padding: 1rem 1.5rem 3rem;
+  max-width: 48rem;
+  margin: 0 auto;
+  width: 100%;
+}

@@ -1,0 +1,6 @@
+﻿@import 'tailwindcss';
+@import '@insuranex/ui/styles.css';
+
+body {
+  margin: 0;
+}

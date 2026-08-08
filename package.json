@@ -1,0 +1,43 @@
+{
+  "name": "insuranex-platform",
+  "private": true,
+  "version": "0.1.0",
+  "description": "InsuraNex — AI-native, configuration-driven General Insurance platform",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @insuranex/api dev",
+    "dev:admin": "pnpm --filter @insuranex/admin-web dev",
+    "dev:operations": "pnpm --filter @insuranex/operations-web dev",
+    "dev:customer": "pnpm --filter @insuranex/customer-web dev",
+    "dev:worker": "pnpm --filter @insuranex/worker dev",
+    "build": "pnpm -r --if-present build",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "infrastructure:up": "docker compose -f infrastructure/docker-compose.yml --env-file .env up -d",
+    "infrastructure:down": "docker compose -f infrastructure/docker-compose.yml --env-file .env down",
+    "db:generate": "pnpm --filter @insuranex/database generate",
+    "db:migrate": "pnpm --filter @insuranex/database migrate",
+    "db:seed": "pnpm --filter @insuranex/api seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.32.0",
+    "@types/node": "^22.17.0",
+    "concurrently": "^10.0.4",
+    "dotenv": "^17.4.2",
+    "eslint": "^9.32.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^16.3.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.39.0"
+  }
+}
