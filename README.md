@@ -8,11 +8,11 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 4 — Experience Engine + Dynamic Form Engine** is implemented.
+**Phase 4.1 — Professional SaaS UI / Design System** is implemented on top of Phase 4.
 
-- Locale resolution, translations, formatting, tenant theme/white-label
-- Form schema/versioning (via Configuration Engine), Studio Form Builder + shared runtime preview
-- Seed tenants: `dev` (en-US/USD) and `devb` (vi-VN/VND)
+- Token-driven `@insuranex/ui` design system + white-label theming
+- Redesigned Admin Studio shell, login, dashboard, and all major screens
+- Seed tenants: `dev` (en-US/USD) and `devb` (vi-VN/VND) with distinct themes
 - No insurance domain functionality yet (LOB/product/quote/policy, etc.)
 
 Next: **Phase 5 — Insurance domain configuration** (start only when explicitly instructed).
