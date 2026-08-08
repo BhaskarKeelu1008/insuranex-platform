@@ -1,5 +1,7 @@
 ﻿@import 'tailwindcss';
+@import '@insuranex/ui/styles.css';
 
+/* Keep utilities available for layout helpers; prefer inx-* design tokens for brand colors. */
 body {
   margin: 0;
 }

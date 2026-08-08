@@ -1,7 +1,9 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { Alert, Button, Card, ConfirmDialog, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { StudioPageHeader } from '../components/StudioPageHeader';
 
 type UserRow = {
   id: string;
@@ -13,20 +15,27 @@ type UserRow = {
 
 export function UsersPage() {
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState<UserRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [confirm, setConfirm] = useState<{ id: string; action: 'suspend' | 'activate' } | null>(null);
 
   async function load() {
+    setLoading(true);
     try {
       const result = await apiFetch<{ items: UserRow[] }>('/users');
       setItems(result.items);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load users');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -36,6 +45,7 @@ export function UsersPage() {
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
+    setCreating(true);
     try {
       await apiFetch('/users', {
         method: 'POST',
@@ -45,101 +55,103 @@ export function UsersPage() {
       setPassword('');
       setFirstName('');
       setLastName('');
+      toast.push('User created successfully.', 'success');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create failed');
+    } finally {
+      setCreating(false);
     }
   }
 
-  async function suspend(id: string) {
-    await apiFetch(`/users/${id}/suspend`, { method: 'POST' });
-    await load();
-  }
-
-  async function activate(id: string) {
-    await apiFetch(`/users/${id}/activate`, { method: 'POST' });
+  async function runConfirm() {
+    if (!confirm) return;
+    const path =
+      confirm.action === 'suspend'
+        ? `/users/${confirm.id}/suspend`
+        : `/users/${confirm.id}/activate`;
+    await apiFetch(path, { method: 'POST' });
+    toast.push(confirm.action === 'suspend' ? 'User suspended.' : 'User activated.', 'success');
+    setConfirm(null);
     await load();
   }
 
   return (
     <div>
-      <h2 className="text-xl font-semibold">Users</h2>
-      <p className="mt-1 text-sm text-slate-500">Tenant-scoped identity administration</p>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      <StudioPageHeader
+        title="Users"
+        description="Tenant-scoped identity administration"
+        breadcrumbs={[
+          { label: 'Security', to: '/security/users' },
+          { label: 'Users' },
+        ]}
+      />
+
+      {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       {hasPermission('USER:CREATE') ? (
-        <form onSubmit={(e) => void onCreate(e)} className="mt-6 grid gap-3 rounded border bg-white p-4 md:grid-cols-2">
-          <input
-            className="rounded border px-3 py-2 text-sm"
-            placeholder="First name"
-            value={firstName}
-            onChange={(e) => setFirstName(e.target.value)}
-            required
-          />
-          <input
-            className="rounded border px-3 py-2 text-sm"
-            placeholder="Last name"
-            value={lastName}
-            onChange={(e) => setLastName(e.target.value)}
-            required
-          />
-          <input
-            className="rounded border px-3 py-2 text-sm"
-            placeholder="Email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            className="rounded border px-3 py-2 text-sm"
-            placeholder="Password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
-          <button type="submit" className="rounded bg-slate-900 px-3 py-2 text-sm text-white md:col-span-2">
-            Create user
-          </button>
-        </form>
+        <Card header={<h2 className="inx-card-title">Create user</h2>}>
+          <form onSubmit={(e) => void onCreate(e)} style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+            <TextInput label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+            <TextInput label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+            <TextInput label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <TextInput label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <div style={{ gridColumn: '1 / -1' }}>
+              <Button type="submit" loading={creating}>Create user</Button>
+            </div>
+          </form>
+        </Card>
       ) : null}
 
-      <div className="mt-6 overflow-x-auto rounded border bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b bg-slate-50 text-slate-500">
-            <tr>
-              <th className="px-3 py-2">Name</th>
-              <th className="px-3 py-2">Email</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((user) => (
-              <tr key={user.id} className="border-b last:border-0">
-                <td className="px-3 py-2">
-                  {user.firstName} {user.lastName}
-                </td>
-                <td className="px-3 py-2">{user.email}</td>
-                <td className="px-3 py-2">{user.status}</td>
-                <td className="px-3 py-2 space-x-2">
-                  {hasPermission('USER:DELETE') && user.status === 'ACTIVE' ? (
-                    <button type="button" className="text-red-700" onClick={() => void suspend(user.id)}>
+      <div style={{ marginTop: '1.25rem' }}>
+        <DataTable
+          loading={loading}
+          rows={items}
+          empty={
+            <EmptyState
+              title="No users yet"
+              description="Invite your first administrator or operator for this tenant."
+            />
+          }
+          columns={[
+            {
+              key: 'name',
+              header: 'Name',
+              render: (u) => `${u.firstName} ${u.lastName}`,
+            },
+            { key: 'email', header: 'Email', render: (u) => u.email },
+            { key: 'status', header: 'Status', render: (u) => <StatusBadge status={u.status} /> },
+            {
+              key: 'actions',
+              header: 'Actions',
+              render: (u) => (
+                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  {hasPermission('USER:DELETE') && u.status === 'ACTIVE' ? (
+                    <Button size="sm" variant="danger" onClick={() => setConfirm({ id: u.id, action: 'suspend' })}>
                       Suspend
-                    </button>
+                    </Button>
                   ) : null}
-                  {hasPermission('USER:EDIT') && user.status === 'SUSPENDED' ? (
-                    <button type="button" className="text-emerald-700" onClick={() => void activate(user.id)}>
+                  {hasPermission('USER:EDIT') && u.status === 'SUSPENDED' ? (
+                    <Button size="sm" variant="secondary" onClick={() => setConfirm({ id: u.id, action: 'activate' })}>
                       Activate
-                    </button>
+                    </Button>
                   ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </div>
+              ),
+            },
+          ]}
+        />
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={confirm?.action === 'suspend' ? 'Suspend user?' : 'Activate user?'}
+        description="This updates user status within the current tenant only."
+        confirmLabel={confirm?.action === 'suspend' ? 'Suspend' : 'Activate'}
+        tone={confirm?.action === 'suspend' ? 'danger' : 'primary'}
+        onClose={() => setConfirm(null)}
+        onConfirm={() => void runConfirm()}
+      />
     </div>
   );
 }

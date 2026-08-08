@@ -1,7 +1,9 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Alert, Button, Card, DataTable, EmptyState, TextInput, TextSelect, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { StudioPageHeader } from '../components/StudioPageHeader';
 
 type FieldRow = {
   id: string;
@@ -15,8 +17,11 @@ type FieldRow = {
 
 export function FieldLibraryPage() {
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState<FieldRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
   const [code, setCode] = useState('example.customer.name');
   const [name, setName] = useState('Customer Name');
   const [label, setLabel] = useState('Customer Name');
@@ -24,14 +29,20 @@ export function FieldLibraryPage() {
   const [semanticType, setSemanticType] = useState('PERSON_NAME');
 
   const load = useCallback(async () => {
-    const result = await apiFetch<{ items: FieldRow[] }>('/fields');
-    setItems(result.items);
+    setLoading(true);
+    try {
+      const result = await apiFetch<{ items: FieldRow[] }>('/fields');
+      setItems(result.items);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load fields');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    void load().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : 'Failed to load fields'),
-    );
+    void load();
   }, [load]);
 
   async function onCreate(event: FormEvent) {
@@ -48,67 +59,77 @@ export function FieldLibraryPage() {
           libraryTier: 'TENANT',
         }),
       });
+      toast.push('Field created.', 'success');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Create failed');
     }
   }
 
+  const filtered = items.filter((f) => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return true;
+    return (
+      f.code.toLowerCase().includes(needle) ||
+      f.label.toLowerCase().includes(needle) ||
+      f.semanticType.toLowerCase().includes(needle)
+    );
+  });
+
   return (
     <div>
-      <h2 className="text-xl font-semibold">Field Library</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        Technical type vs semantic type foundation (no insurance LOB fields yet)
-      </p>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      <StudioPageHeader
+        title="Field Library"
+        description="Reusable field definitions — technical type vs semantic type"
+        breadcrumbs={[{ label: 'Configuration', to: '/configuration/items' }, { label: 'Field Library' }]}
+      />
+      {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
+
+      <Card>
+        <TextInput label="Search" placeholder="Code, label, or semantic type" value={q} onChange={(e) => setQ(e.target.value)} />
+      </Card>
 
       {hasPermission('FIELD:CREATE') ? (
-        <form onSubmit={(e) => void onCreate(e)} className="mt-6 grid gap-2 rounded border bg-white p-4 md:grid-cols-2">
-          <input className="rounded border px-3 py-2 text-sm" value={code} onChange={(e) => setCode(e.target.value)} required />
-          <input className="rounded border px-3 py-2 text-sm" value={name} onChange={(e) => setName(e.target.value)} required />
-          <input className="rounded border px-3 py-2 text-sm" value={label} onChange={(e) => setLabel(e.target.value)} required />
-          <select className="rounded border px-3 py-2 text-sm" value={technicalType} onChange={(e) => setTechnicalType(e.target.value)}>
-            <option value="TEXT">TEXT</option>
-            <option value="NUMBER">NUMBER</option>
-            <option value="DATE">DATE</option>
-            <option value="CURRENCY">CURRENCY</option>
-            <option value="BOOLEAN">BOOLEAN</option>
-          </select>
-          <input
-            className="rounded border px-3 py-2 text-sm md:col-span-2"
-            value={semanticType}
-            onChange={(e) => setSemanticType(e.target.value.toUpperCase())}
-            required
-          />
-          <button type="submit" className="rounded bg-slate-900 px-3 py-2 text-sm text-white md:col-span-2">
-            Create field
-          </button>
-        </form>
+        <Card header={<h2 className="inx-card-title">Create field</h2>} style={{ marginTop: '1rem' }}>
+          <form onSubmit={(e) => void onCreate(e)} style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+            <TextInput label="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
+            <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <TextInput label="Label" value={label} onChange={(e) => setLabel(e.target.value)} required />
+            <TextSelect label="Technical type" value={technicalType} onChange={(e) => setTechnicalType(e.target.value)}>
+              <option value="TEXT">TEXT</option>
+              <option value="TEXTAREA">TEXTAREA</option>
+              <option value="NUMBER">NUMBER</option>
+              <option value="DATE">DATE</option>
+              <option value="CURRENCY">CURRENCY</option>
+              <option value="BOOLEAN">BOOLEAN</option>
+              <option value="SELECT">SELECT</option>
+            </TextSelect>
+            <TextInput
+              label="Semantic type"
+              value={semanticType}
+              onChange={(e) => setSemanticType(e.target.value.toUpperCase())}
+              required
+            />
+            <div style={{ alignSelf: 'end' }}>
+              <Button type="submit">Create field</Button>
+            </div>
+          </form>
+        </Card>
       ) : null}
 
-      <div className="mt-6 overflow-x-auto rounded border bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b bg-slate-50 text-slate-500">
-            <tr>
-              <th className="px-3 py-2">Code</th>
-              <th className="px-3 py-2">Label</th>
-              <th className="px-3 py-2">Technical</th>
-              <th className="px-3 py-2">Semantic</th>
-              <th className="px-3 py-2">Tier</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((field) => (
-              <tr key={field.id} className="border-b last:border-0">
-                <td className="px-3 py-2 font-mono text-xs">{field.code}</td>
-                <td className="px-3 py-2">{field.label}</td>
-                <td className="px-3 py-2">{field.technicalType}</td>
-                <td className="px-3 py-2">{field.semanticType}</td>
-                <td className="px-3 py-2">{field.libraryTier}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div style={{ marginTop: '1.25rem' }}>
+        <DataTable
+          loading={loading}
+          rows={filtered}
+          empty={<EmptyState title="No fields yet" description="Create reusable fields for dynamic forms." />}
+          columns={[
+            { key: 'code', header: 'Code', render: (f) => <code>{f.code}</code> },
+            { key: 'label', header: 'Label', render: (f) => f.label },
+            { key: 'technical', header: 'Technical', render: (f) => f.technicalType },
+            { key: 'semantic', header: 'Semantic', render: (f) => f.semanticType },
+            { key: 'tier', header: 'Tier', render: (f) => f.libraryTier },
+          ]}
+        />
       </div>
     </div>
   );

@@ -1,7 +1,9 @@
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { StudioPageHeader } from '../components/StudioPageHeader';
 
 type RoleRow = {
   id: string;
@@ -20,6 +22,7 @@ type PermissionRow = {
 
 export function RolesPage() {
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState<RoleRow[]>([]);
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
@@ -27,37 +30,42 @@ export function RolesPage() {
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const roles = await apiFetch<{ items: RoleRow[] }>('/roles');
-    setItems(roles.items);
-    if (hasPermission('PERMISSION:VIEW')) {
-      const perms = await apiFetch<{ items: PermissionRow[] }>('/permissions');
-      setPermissions(perms.items);
+    setLoading(true);
+    try {
+      const roles = await apiFetch<{ items: RoleRow[] }>('/roles');
+      setItems(roles.items);
+      if (hasPermission('PERMISSION:VIEW')) {
+        const perms = await apiFetch<{ items: PermissionRow[] }>('/permissions');
+        setPermissions(perms.items);
+      }
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load roles');
+    } finally {
+      setLoading(false);
     }
   }, [hasPermission]);
 
   useEffect(() => {
-    void load().catch((err: unknown) =>
-      setError(err instanceof Error ? err.message : 'Failed to load roles'),
-    );
+    void load();
   }, [load]);
 
   async function onCreate(event: FormEvent) {
     event.preventDefault();
-    await apiFetch('/roles', {
-      method: 'POST',
-      body: JSON.stringify({ code, name }),
-    });
+    await apiFetch('/roles', { method: 'POST', body: JSON.stringify({ code, name }) });
     setCode('');
     setName('');
+    toast.push('Role created.', 'success');
     await load();
   }
 
-  async function openPermissions(roleId: string) {
+  async function openRole(roleId: string) {
     setSelectedRoleId(roleId);
-    const result = await apiFetch<{ items: PermissionRow[] }>(`/roles/${roleId}/permissions`);
-    setSelectedPermissionIds(result.items.map((p) => p.id));
+    const detail = await apiFetch<{ permissions: Array<{ id: string }> }>(`/roles/${roleId}`);
+    setSelectedPermissionIds(detail.permissions.map((p) => p.id));
   }
 
   async function savePermissions() {
@@ -66,100 +74,98 @@ export function RolesPage() {
       method: 'PUT',
       body: JSON.stringify({ permissionIds: selectedPermissionIds }),
     });
-    setSelectedRoleId(null);
+    toast.push('Permissions updated.', 'success');
   }
 
-  function togglePermission(id: string) {
-    setSelectedPermissionIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  }
+  const grouped = useMemo(() => {
+    const map = new Map<string, PermissionRow[]>();
+    for (const p of permissions) {
+      const list = map.get(p.resource) ?? [];
+      list.push(p);
+      map.set(p.resource, list);
+    }
+    return Array.from(map.entries());
+  }, [permissions]);
 
   return (
     <div>
-      <h2 className="text-xl font-semibold">Roles</h2>
-      <p className="mt-1 text-sm text-slate-500">Tenant-configurable roles and permission assignment</p>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+      <StudioPageHeader
+        title="Roles"
+        description="Define roles and assign permissions within the tenant"
+        breadcrumbs={[{ label: 'Security' }, { label: 'Roles' }]}
+      />
+      {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       {hasPermission('ROLE:CREATE') ? (
-        <form onSubmit={(e) => void onCreate(e)} className="mt-6 flex flex-wrap gap-3 rounded border bg-white p-4">
-          <input
-            className="rounded border px-3 py-2 text-sm"
-            placeholder="CODE"
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            required
-          />
-          <input
-            className="rounded border px-3 py-2 text-sm"
-            placeholder="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-          />
-          <button type="submit" className="rounded bg-slate-900 px-3 py-2 text-sm text-white">
-            Create role
-          </button>
-        </form>
+        <Card header={<h2 className="inx-card-title">Create role</h2>}>
+          <form onSubmit={(e) => void onCreate(e)} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <TextInput label="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
+            <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <div style={{ alignSelf: 'end' }}>
+              <Button type="submit">Create</Button>
+            </div>
+          </form>
+        </Card>
       ) : null}
 
-      <div className="mt-6 overflow-x-auto rounded border bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="border-b bg-slate-50 text-slate-500">
-            <tr>
-              <th className="px-3 py-2">Code</th>
-              <th className="px-3 py-2">Name</th>
-              <th className="px-3 py-2">Status</th>
-              <th className="px-3 py-2">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((role) => (
-              <tr key={role.id} className="border-b last:border-0">
-                <td className="px-3 py-2 font-mono text-xs">{role.code}</td>
-                <td className="px-3 py-2">{role.name}</td>
-                <td className="px-3 py-2">{role.status}</td>
-                <td className="px-3 py-2">
-                  {hasPermission('ROLE:EDIT') ? (
-                    <button type="button" className="text-slate-700 underline" onClick={() => void openPermissions(role.id)}>
-                      Permissions
-                    </button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div style={{ marginTop: '1.25rem' }}>
+        <DataTable
+          loading={loading}
+          rows={items}
+          empty={<EmptyState title="No roles" description="Create a role to begin assigning permissions." />}
+          columns={[
+            { key: 'code', header: 'Code', render: (r) => <code>{r.code}</code> },
+            { key: 'name', header: 'Name', render: (r) => r.name },
+            { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+            {
+              key: 'actions',
+              header: 'Actions',
+              render: (r) =>
+                hasPermission('ROLE:EDIT') ? (
+                  <Button size="sm" variant="secondary" onClick={() => void openRole(r.id)}>
+                    Permissions
+                  </Button>
+                ) : null,
+            },
+          ]}
+        />
       </div>
 
       {selectedRoleId ? (
-        <div className="mt-6 rounded border bg-white p-4">
-          <h3 className="font-medium">Assign permissions</h3>
-          <div className="mt-3 grid gap-2 md:grid-cols-2">
-            {permissions.map((perm) => {
-              const code = `${perm.resource}:${perm.action}`;
-              return (
-                <label key={perm.id} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={selectedPermissionIds.includes(perm.id)}
-                    onChange={() => togglePermission(perm.id)}
-                  />
-                  <span className="font-mono text-xs">{code}</span>
-                  <span className="text-slate-500">{perm.description}</span>
-                </label>
-              );
-            })}
+        <Card header={<h2 className="inx-card-title">Role permissions</h2>} style={{ marginTop: '1.25rem' }}>
+          <div style={{ display: 'grid', gap: '1rem' }}>
+            {grouped.map(([resource, perms]) => (
+              <div key={resource}>
+                <div className="inx-section-title" style={{ marginBottom: '0.5rem' }}>{resource}</div>
+                <div style={{ display: 'grid', gap: '0.35rem' }}>
+                  {perms.map((p: PermissionRow) => {
+                    const checked = selectedPermissionIds.includes(p.id);
+                    return (
+                      <label key={p.id} className="inx-secondary" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            setSelectedPermissionIds((prev) =>
+                              e.target.checked ? [...prev, p.id] : prev.filter((id) => id !== p.id),
+                            );
+                          }}
+                        />
+                        <span>
+                          <strong>{p.action}</strong> — {p.description}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
-          <div className="mt-4 flex gap-2">
-            <button type="button" className="rounded bg-slate-900 px-3 py-2 text-sm text-white" onClick={() => void savePermissions()}>
-              Save
-            </button>
-            <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => setSelectedRoleId(null)}>
-              Cancel
-            </button>
+          <div className="inx-sticky-actions">
+            <Button variant="secondary" onClick={() => setSelectedRoleId(null)}>Cancel</Button>
+            <Button onClick={() => void savePermissions()}>Save permissions</Button>
           </div>
-        </div>
+        </Card>
       ) : null}
     </div>
   );

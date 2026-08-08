@@ -35,9 +35,30 @@ type ExperienceContextValue = {
   formatCurrencyValue: (value: number) => string;
   formatNumberValue: (value: number) => string;
   formatDateValue: (value: Date | string) => string;
+  applyTheme: (theme: ExperienceContext['theme']) => void;
 };
 
 const ExperienceReactContext = createContext<ExperienceContextValue | null>(null);
+
+function applyThemeVars(theme: ExperienceContext['theme']): void {
+  const vars = themeToCssVariables(theme);
+  const root = document.documentElement;
+  for (const [key, value] of Object.entries(vars)) {
+    root.style.setProperty(key, value);
+  }
+  root.style.backgroundColor = theme.colors.background;
+  root.style.color = theme.colors.text;
+  root.style.fontFamily = theme.typography.fontFamily;
+  if (theme.branding.faviconUrl) {
+    let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = theme.branding.faviconUrl;
+  }
+}
 
 export function ExperienceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
@@ -56,23 +77,7 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
       const data = await apiFetch<ExperienceApi>('/experience');
       setContext(data.context);
       setCatalog(data.translations);
-      const vars = themeToCssVariables(data.context.theme);
-      const root = document.documentElement;
-      for (const [key, value] of Object.entries(vars)) {
-        root.style.setProperty(key, value);
-      }
-      root.style.backgroundColor = data.context.theme.colors.background;
-      root.style.color = data.context.theme.colors.text;
-      root.style.fontFamily = data.context.theme.typography.fontFamily;
-      if (data.context.theme.branding.faviconUrl) {
-        let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
-        if (!link) {
-          link = document.createElement('link');
-          link.rel = 'icon';
-          document.head.appendChild(link);
-        }
-        link.href = data.context.theme.branding.faviconUrl;
-      }
+      applyThemeVars(data.context.theme);
     } catch {
       setContext(null);
     } finally {
@@ -84,23 +89,19 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
     void refresh();
   }, [refresh]);
 
-  const setLocale = useCallback(
-    async (locale: string) => {
-      localStorage.setItem('inx_locale', locale);
-      const data = await apiFetch<ExperienceApi>('/experience/locale', {
-        method: 'POST',
-        body: JSON.stringify({ locale }),
-      });
-      setContext(data.context);
-      setCatalog(data.translations);
-    },
-    [],
-  );
+  const setLocale = useCallback(async (locale: string) => {
+    localStorage.setItem('inx_locale', locale);
+    const data = await apiFetch<ExperienceApi>('/experience/locale', {
+      method: 'POST',
+      body: JSON.stringify({ locale }),
+    });
+    setContext(data.context);
+    setCatalog(data.translations);
+  }, []);
 
   const t = useCallback(
     (key: string, variables?: Record<string, string | number>) => {
       if (!context) return key;
-      // Prefer field translation map embedded in key resolution via catalog
       return translate({
         key,
         locale: context.locale,
@@ -120,6 +121,7 @@ export function ExperienceProvider({ children }: { children: ReactNode }) {
       t,
       setLocale,
       refresh,
+      applyTheme: applyThemeVars,
       formatCurrencyValue: (v) =>
         context ? formatCurrency(v, context.locale, context.currency) : String(v),
       formatNumberValue: (v) =>

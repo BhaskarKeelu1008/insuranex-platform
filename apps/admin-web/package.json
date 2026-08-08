@@ -14,6 +14,7 @@
     "@insuranex/experience-engine": "workspace:*",
     "@insuranex/form-engine": "workspace:*",
     "@insuranex/ui": "workspace:*",
+    "lucide-react": "0.511.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-hook-form": "^7.62.0",

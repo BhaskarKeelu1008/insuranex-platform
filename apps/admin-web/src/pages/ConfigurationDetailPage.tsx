@@ -1,8 +1,10 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { Alert, Button, Card, StatusBadge, TextInput, TextTextarea, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { StudioPageHeader } from '../components/StudioPageHeader';
 
 type Version = {
   id: string;
@@ -28,11 +30,11 @@ type Detail = {
 export function ConfigurationDetailPage() {
   const { id = '' } = useParams();
   const { hasPermission } = useAuth();
+  const toast = useToast();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [payloadText, setPayloadText] = useState('{}');
-  const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -60,7 +62,7 @@ export function ConfigurationDetailPage() {
         method: 'PATCH',
         body: JSON.stringify({ name, description, payload }),
       });
-      setMessage('Draft saved');
+      toast.push('Draft saved.', 'success');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
@@ -76,27 +78,27 @@ export function ConfigurationDetailPage() {
       setError(result.issues.map((i) => i.message).join('; '));
       return;
     }
-    setMessage('Validated');
+    toast.push('Validated.', 'success');
     await load();
   }
 
   async function createVersion() {
     await apiFetch(`/configuration/${id}/versions`, { method: 'POST', body: '{}' });
-    setMessage('New draft version created');
+    toast.push('New draft version created.', 'success');
     await load();
   }
 
   async function submit() {
     if (!latest) return;
     await apiFetch(`/configuration/${id}/versions/${latest.id}/submit`, { method: 'POST', body: '{}' });
-    setMessage('Submitted to UAT');
+    toast.push('Submitted to UAT.', 'success');
     await load();
   }
 
   async function approve() {
     if (!latest) return;
     await apiFetch(`/configuration/${id}/versions/${latest.id}/approve`, { method: 'POST', body: '{}' });
-    setMessage('Approved');
+    toast.push('Approved.', 'success');
     await load();
   }
 
@@ -106,113 +108,91 @@ export function ConfigurationDetailPage() {
       method: 'POST',
       body: JSON.stringify({ versionId: latest.id }),
     });
-    setMessage('Published');
+    toast.push('Published successfully.', 'success');
     await load();
   }
 
   if (!detail) {
-    return <div className="text-sm text-slate-500">{error ?? 'Loading…'}</div>;
+    return <div className="inx-secondary">{error ?? 'Loading…'}</div>;
   }
 
   return (
     <div>
-      <Link to="/configuration/items" className="text-sm text-slate-500 underline">
-        ← Configuration Items
-      </Link>
-      <h2 className="mt-2 text-xl font-semibold">{detail.name}</h2>
-      <p className="font-mono text-xs text-slate-500">{detail.code}</p>
-      {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
-      {message ? <p className="mt-3 text-sm text-emerald-700">{message}</p> : null}
+      <StudioPageHeader
+        title={detail.name}
+        description={detail.code}
+        breadcrumbs={[
+          { label: 'Configuration', to: '/configuration/items' },
+          { label: detail.code },
+        ]}
+      />
+      {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
-      <dl className="mt-4 grid gap-2 text-sm md:grid-cols-2">
-        <div>
-          <dt className="text-slate-500">Type</dt>
-          <dd>{detail.componentType}</dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Scope</dt>
-          <dd>{detail.scope}</dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Latest status</dt>
-          <dd>{latest?.status}</dd>
-        </div>
-        <div>
-          <dt className="text-slate-500">Checksum</dt>
-          <dd className="truncate font-mono text-xs">{latest?.checksum || '-'}</dd>
-        </div>
-      </dl>
-
-      <form onSubmit={(e) => void saveDraft(e)} className="mt-6 space-y-3 rounded border bg-white p-4">
-        <label className="block text-sm">
-          Name
-          <input className="mt-1 w-full rounded border px-3 py-2" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          Description
-          <textarea className="mt-1 w-full rounded border px-3 py-2" value={description} onChange={(e) => setDescription(e.target.value)} />
-        </label>
-        <label className="block text-sm">
-          Metadata payload (JSON)
-          <textarea
-            className="mt-1 h-40 w-full rounded border px-3 py-2 font-mono text-xs"
-            value={payloadText}
-            onChange={(e) => setPayloadText(e.target.value)}
-          />
-        </label>
-        {hasPermission('CONFIGURATION:EDIT') ? (
-          <button type="submit" className="rounded bg-slate-900 px-3 py-2 text-sm text-white">
-            Save Draft
-          </button>
-        ) : null}
-      </form>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {hasPermission('CONFIGURATION:VALIDATE') ? (
-          <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => void validate()}>
-            Validate
-          </button>
-        ) : null}
-        {hasPermission('CONFIGURATION:CREATE') ? (
-          <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => void createVersion()}>
-            Create Version
-          </button>
-        ) : null}
-        {hasPermission('CONFIGURATION:SUBMIT') ? (
-          <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => void submit()}>
-            Submit UAT
-          </button>
-        ) : null}
-        {hasPermission('CONFIGURATION:APPROVE') ? (
-          <button type="button" className="rounded border px-3 py-2 text-sm" onClick={() => void approve()}>
-            Approve
-          </button>
-        ) : null}
-        {hasPermission('CONFIGURATION:PUBLISH') ? (
-          <button type="button" className="rounded bg-emerald-700 px-3 py-2 text-sm text-white" onClick={() => void publish()}>
-            Publish
-          </button>
-        ) : null}
+      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', marginBottom: '1rem' }}>
+        <Card><div className="inx-caption">Type</div><strong>{detail.componentType}</strong></Card>
+        <Card><div className="inx-caption">Scope</div><strong>{detail.scope}</strong></Card>
+        <Card><div className="inx-caption">Status</div>{latest ? <StatusBadge status={latest.status} /> : '—'}</Card>
+        <Card><div className="inx-caption">Checksum</div><code className="inx-caption">{latest?.checksum || '—'}</code></Card>
       </div>
 
-      <h3 className="mt-8 font-medium">Versions</h3>
-      <ul className="mt-2 space-y-2 text-sm">
-        {detail.versions.map((v) => (
-          <li key={v.id} className="rounded border bg-white px-3 py-2">
-            Version {v.versionNumber} — <span className="font-medium">{v.status}</span>
-          </li>
-        ))}
-      </ul>
+      <Card header={<h2 className="inx-card-title">Draft editor</h2>}>
+        <form onSubmit={(e) => void saveDraft(e)} style={{ display: 'grid', gap: '0.85rem' }}>
+          <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+          <TextTextarea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
+          <TextTextarea
+            label="Metadata payload (JSON)"
+            value={payloadText}
+            onChange={(e) => setPayloadText(e.target.value)}
+            rows={10}
+            style={{ fontFamily: 'ui-monospace, monospace', fontSize: '0.8rem' }}
+          />
+          <div className="inx-sticky-actions">
+            {hasPermission('CONFIGURATION:EDIT') ? <Button type="submit">Save Draft</Button> : null}
+            {hasPermission('CONFIGURATION:VALIDATE') ? (
+              <Button type="button" variant="secondary" onClick={() => void validate()}>Validate</Button>
+            ) : null}
+            {hasPermission('CONFIGURATION:CREATE') ? (
+              <Button type="button" variant="secondary" onClick={() => void createVersion()}>Create Version</Button>
+            ) : null}
+            {hasPermission('CONFIGURATION:SUBMIT') ? (
+              <Button type="button" variant="secondary" onClick={() => void submit()}>Submit UAT</Button>
+            ) : null}
+            {hasPermission('CONFIGURATION:APPROVE') ? (
+              <Button type="button" variant="secondary" onClick={() => void approve()}>Approve</Button>
+            ) : null}
+            {hasPermission('CONFIGURATION:PUBLISH') ? (
+              <Button type="button" variant="accent" onClick={() => void publish()}>Publish</Button>
+            ) : null}
+          </div>
+        </form>
+      </Card>
 
-      <h3 className="mt-8 font-medium">Dependencies</h3>
-      <ul className="mt-2 space-y-1 text-sm text-slate-600">
-        {detail.dependencies.length === 0 ? <li>None</li> : null}
-        {detail.dependencies.map((d) => (
-          <li key={d.id} className="font-mono text-xs">
-            {d.dependencyType} → {d.toItemId}
-          </li>
-        ))}
-      </ul>
+      <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', marginTop: '1rem' }}>
+        <Card header={<h2 className="inx-card-title">Versions</h2>}>
+          <ul style={{ margin: 0, paddingLeft: '1.1rem' }} className="inx-secondary">
+            {detail.versions.map((v) => (
+              <li key={v.id} style={{ marginBottom: '0.35rem' }}>
+                v{v.versionNumber} — <StatusBadge status={v.status} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card header={<h2 className="inx-card-title">Dependencies</h2>}>
+          {detail.dependencies.length === 0 ? (
+            <p className="inx-secondary">None</p>
+          ) : (
+            <ul style={{ margin: 0, paddingLeft: '1.1rem' }} className="inx-secondary">
+              {detail.dependencies.map((d) => (
+                <li key={d.id}>
+                  <code>
+                    {d.dependencyType} → {d.toItemId}
+                  </code>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

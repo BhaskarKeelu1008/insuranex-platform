@@ -1,6 +1,6 @@
 # InsuraNex — Development Roadmap
 
-**Status:** Phase 4 Experience Engine + Form Engine complete (DB demos require local Postgres)  
+**Status:** Phase 4.1 Design System / Admin Studio UI complete (DB demos require local Postgres)  
 **Last Updated:** 2026-08-08  
 **Related:** [00-master-architecture.md](./00-master-architecture.md), [02-configuration-engine.md](./02-configuration-engine.md), [11-experience-engine.md](./11-experience-engine.md), [12-form-engine.md](./12-form-engine.md), [09-cursor-development-rules.md](./09-cursor-development-rules.md), [10-adr/007-database-tool.md](./10-adr/007-database-tool.md), [10-adr/008-tenant-isolation.md](./10-adr/008-tenant-isolation.md), [10-adr/009-translation-storage.md](./10-adr/009-translation-storage.md)
 

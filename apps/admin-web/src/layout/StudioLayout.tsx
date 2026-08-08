@@ -1,171 +1,265 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import {
+  Bell,
+  Boxes,
+  ClipboardList,
+  FormInput,
+  Globe2,
+  KeyRound,
+  LayoutDashboard,
+  Menu,
+  Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Shield,
+  Users,
+  X,
+} from 'lucide-react';
+import { Button } from '@insuranex/ui';
 
 import { useAuth } from '../auth/AuthContext';
 import { useExperience } from '../experience/ExperienceContext';
 
+type NavItem = {
+  to: string;
+  labelKey: string;
+  fallback: string;
+  icon: typeof LayoutDashboard;
+  permission?: string;
+};
+
+type NavGroup = {
+  labelKey: string;
+  fallback: string;
+  items: NavItem[];
+};
+
+const NAV: NavGroup[] = [
+  {
+    labelKey: 'nav.platform',
+    fallback: 'Platform',
+    items: [{ to: '/dashboard', labelKey: 'nav.dashboard', fallback: 'Dashboard', icon: LayoutDashboard }],
+  },
+  {
+    labelKey: 'nav.configuration',
+    fallback: 'Configuration',
+    items: [
+      { to: '/configuration/items', labelKey: 'nav.items', fallback: 'Configuration Items', icon: Boxes, permission: 'CONFIGURATION:VIEW' },
+      { to: '/configuration/fields', labelKey: 'nav.fields', fallback: 'Field Library', icon: ClipboardList, permission: 'FIELD:VIEW' },
+      { to: '/forms', labelKey: 'nav.forms', fallback: 'Forms', icon: FormInput, permission: 'FORM:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.experience',
+    fallback: 'Experience',
+    items: [
+      { to: '/experience', labelKey: 'nav.experience', fallback: 'Branding & Theme', icon: Palette, permission: 'EXPERIENCE:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.security',
+    fallback: 'Security',
+    items: [
+      { to: '/security/users', labelKey: 'nav.users', fallback: 'Users', icon: Users, permission: 'USER:VIEW' },
+      { to: '/security/roles', labelKey: 'nav.roles', fallback: 'Roles', icon: Shield, permission: 'ROLE:VIEW' },
+      { to: '/security/permissions', labelKey: 'nav.permissions', fallback: 'Permissions', icon: KeyRound, permission: 'PERMISSION:VIEW' },
+    ],
+  },
+];
+
+function LocaleLabel(locale: string): string {
+  const map: Record<string, string> = {
+    'en-US': 'English',
+    'vi-VN': 'Tiếng Việt',
+    'zh-CN': '中文',
+  };
+  return map[locale] ?? locale;
+}
+
 export function StudioLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, hasPermission } = useAuth();
   const { t, context, setLocale } = useExperience();
+  const location = useLocation();
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
+  const groups = useMemo(
+    () =>
+      NAV.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !item.permission || hasPermission(item.permission)),
+      })).filter((g) => g.items.length > 0),
+    [hasPermission],
+  );
+
+  const logoUrl = context?.theme.branding.logoUrl;
+  const productName = user?.tenant?.name ?? 'Studio';
 
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        backgroundColor: 'var(--inx-color-background, #f8fafc)',
-        color: 'var(--inx-color-text, #0f172a)',
-        fontFamily: 'var(--inx-font-family, Segoe UI, system-ui, sans-serif)',
-      }}
-    >
-      <header
-        className="border-b"
-        style={{
-          borderColor: '#e2e8f0',
-          backgroundColor: '#ffffff',
-        }}
-      >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-          <div className="flex items-center gap-3">
-            {context?.theme.branding.logoUrl ? (
-              <img
-                src={context.theme.branding.logoUrl}
-                alt=""
-                className="h-8 w-8 rounded object-contain"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = 'none';
-                }}
-              />
-            ) : (
-              <div
-                className="flex h-8 w-8 items-center justify-center rounded text-xs font-bold text-white"
-                style={{ backgroundColor: 'var(--inx-color-primary, #0f172a)' }}
-              >
-                IN
+    <div className={`inx-app${collapsed ? ' inx-app--collapsed' : ''}`}>
+      {mobileOpen ? (
+        <button
+          type="button"
+          className="inx-sidebar-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setMobileOpen(false)}
+        />
+      ) : null}
+
+      <aside className={`inx-sidebar${mobileOpen ? ' inx-sidebar--open' : ''}`} aria-label="Primary">
+        <div className="inx-sidebar__brand">
+          {logoUrl ? (
+            <img src={logoUrl} alt="" className="inx-sidebar__logo" />
+          ) : (
+            <div className="inx-sidebar__logo-fallback">IN</div>
+          )}
+          {!collapsed || mobileOpen ? (
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 650, fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {productName}
               </div>
-            )}
-            <div>
-              <div className="text-lg font-semibold tracking-tight">InsuraNex Studio</div>
-              <div className="text-xs opacity-70">
-                {user?.tenant?.name ?? 'Tenant'} · {user?.email}
-              </div>
+              <div className="inx-caption">Admin Studio</div>
+            </div>
+          ) : null}
+        </div>
+
+        <nav className="inx-sidebar__nav">
+          {groups.map((group) => (
+            <div key={group.labelKey} className="inx-nav-group">
+              {(!collapsed || mobileOpen) && (
+                <div className="inx-nav-group__label">{t(group.labelKey) === group.labelKey ? group.fallback : t(group.labelKey)}</div>
+              )}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const label = t(item.labelKey) === item.labelKey ? item.fallback : t(item.labelKey);
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    title={collapsed && !mobileOpen ? label : undefined}
+                    className={({ isActive }) =>
+                      `inx-nav-link${isActive ? ' inx-nav-link--active' : ''}`
+                    }
+                  >
+                    <Icon aria-hidden />
+                    {(!collapsed || mobileOpen) && <span>{label}</span>}
+                  </NavLink>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      <div className="inx-main">
+        <header className="inx-topbar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="Toggle navigation"
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={() => setCollapsed((v) => !v)}
+            >
+              {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            </Button>
+            <div className="inx-caption" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <Globe2 size={14} />
+              {context?.locale ?? '—'}
             </div>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
             {context ? (
-              <select
-                aria-label="Locale"
-                className="rounded border border-slate-300 px-2 py-1.5 text-sm"
-                value={context.locale}
-                onChange={(e) => void setLocale(e.target.value)}
-              >
-                {context.supportedLocales.map((locale) => (
-                  <option key={locale} value={locale}>
-                    {locale}
-                  </option>
-                ))}
-              </select>
+              <label className="inx-caption" style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <span className="sr-only">Locale</span>
+                <select
+                  className="inx-select"
+                  style={{ width: 'auto', padding: '0.4rem 0.55rem' }}
+                  aria-label="Locale"
+                  value={context.locale}
+                  onChange={(e) => void setLocale(e.target.value)}
+                >
+                  {context.supportedLocales.map((locale) => (
+                    <option key={locale} value={locale}>
+                      {LocaleLabel(locale)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             ) : null}
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
-            >
-              {t('nav.logout')}
+
+            <button type="button" className="inx-btn inx-btn--ghost inx-btn--sm" aria-label="Notifications">
+              <Bell size={18} />
             </button>
-          </div>
-        </div>
-      </header>
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[200px_1fr]">
-        <nav className="flex flex-col gap-1 text-sm">
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide opacity-50">
-            {t('nav.configuration')}
-          </div>
-          <NavLink
-            to="/configuration/items"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.items')}
-          </NavLink>
-          <NavLink
-            to="/configuration/fields"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.fields')}
-          </NavLink>
-          <NavLink
-            to="/forms"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.forms')}
-          </NavLink>
 
-          <div className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide opacity-50">
-            {t('nav.experience')}
+            <div ref={menuRef} style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="inx-btn inx-btn--secondary inx-btn--sm"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                <Users size={16} />
+                <span style={{ maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {user?.firstName ?? 'User'}
+                </span>
+              </button>
+              {menuOpen ? (
+                <div className="inx-menu" role="menu">
+                  <div style={{ padding: '0.45rem 0.65rem' }}>
+                    <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>
+                      {user?.firstName} {user?.lastName}
+                    </div>
+                    <div className="inx-caption">{user?.email}</div>
+                    <div className="inx-caption">{user?.tenant?.name}</div>
+                  </div>
+                  <div className="inx-menu__sep" />
+                  <div className="inx-caption" style={{ padding: '0.25rem 0.65rem' }}>
+                    Locale: {context?.locale ?? '—'}
+                  </div>
+                  <div className="inx-caption" style={{ padding: '0.25rem 0.65rem' }}>
+                    Timezone: {context?.timezone ?? 'UTC'}
+                  </div>
+                  <div className="inx-menu__sep" />
+                  <button
+                    type="button"
+                    className="inx-menu__item"
+                    role="menuitem"
+                    onClick={() => void logout()}
+                  >
+                    {t('nav.logout') === 'nav.logout' ? 'Logout' : t('nav.logout')}
+                  </button>
+                </div>
+              ) : null}
+            </div>
           </div>
-          <NavLink
-            to="/experience"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.experience')}
-          </NavLink>
+        </header>
 
-          <div className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide opacity-50">
-            {t('nav.security')}
-          </div>
-          <NavLink
-            to="/security/users"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.users')}
-          </NavLink>
-          <NavLink
-            to="/security/roles"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.roles')}
-          </NavLink>
-          <NavLink
-            to="/security/permissions"
-            className={({ isActive }) =>
-              `rounded px-3 py-2 ${isActive ? 'text-white' : 'hover:bg-slate-200'}`
-            }
-            style={({ isActive }) =>
-              isActive ? { backgroundColor: 'var(--inx-color-primary, #0f172a)' } : undefined
-            }
-          >
-            {t('nav.permissions')}
-          </NavLink>
-        </nav>
-        <main>
+        <main className="inx-content">
           <Outlet />
         </main>
       </div>

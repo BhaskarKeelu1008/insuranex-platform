@@ -122,14 +122,75 @@ export function validateTheme(input: unknown): TenantTheme {
 
 /** CSS custom properties for runtime theme application (no arbitrary CSS injection). */
 export function themeToCssVariables(theme: TenantTheme): Record<string, string> {
+  const surface = mixTowardWhite(theme.colors.background, 0.55) || '#ffffff';
+  const muted = mixTowardWhite(theme.colors.text, 0.45) || '#64748b';
+  const border = mixTowardWhite(theme.colors.text, 0.82) || '#e2e8f0';
+  const onPrimary = contrastOn(theme.colors.primary);
+
   return {
     '--inx-color-primary': theme.colors.primary,
     '--inx-color-secondary': theme.colors.secondary,
     '--inx-color-accent': theme.colors.accent,
     '--inx-color-background': theme.colors.background,
+    '--inx-color-surface': surface,
     '--inx-color-text': theme.colors.text,
+    '--inx-color-muted': muted,
+    '--inx-color-border': border,
+    '--inx-color-on-primary': onPrimary,
+    '--inx-color-danger': '#b91c1c',
+    '--inx-color-danger-soft': '#fef2f2',
+    '--inx-color-success': '#15803d',
+    '--inx-color-success-soft': '#f0fdf4',
+    '--inx-color-warning': '#a16207',
+    '--inx-color-warning-soft': '#fefce8',
+    '--inx-color-info': theme.colors.accent,
+    '--inx-color-info-soft': mixTowardWhite(theme.colors.accent, 0.9) || '#eff6ff',
     '--inx-font-family': theme.typography.fontFamily,
     '--inx-font-size': `${theme.typography.baseFontSize}px`,
     '--inx-radius': `${theme.shape.borderRadius}px`,
+    '--inx-radius-sm': `${Math.max(4, theme.shape.borderRadius - 2)}px`,
+    '--inx-radius-lg': `${theme.shape.borderRadius + 4}px`,
+    '--inx-shadow-sm': '0 1px 2px rgba(15, 23, 42, 0.06)',
+    '--inx-shadow-md': '0 8px 24px rgba(15, 23, 42, 0.08)',
+    '--inx-sidebar-width': '260px',
+    '--inx-header-height': '56px',
   };
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const raw = hex.replace('#', '');
+  const full =
+    raw.length === 3
+      ? raw
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : raw;
+  if (full.length !== 6) return null;
+  const n = Number.parseInt(full, 16);
+  if (Number.isNaN(n)) return null;
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const to = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+  return `#${to(r)}${to(g)}${to(b)}`;
+}
+
+/** Blend color toward white by amount (0–1). Deterministic, no CSS injection. */
+function mixTowardWhite(hex: string, amount: number): string | null {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return null;
+  return rgbToHex(
+    rgb.r + (255 - rgb.r) * amount,
+    rgb.g + (255 - rgb.g) * amount,
+    rgb.b + (255 - rgb.b) * amount,
+  );
+}
+
+function contrastOn(hex: string): string {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return '#ffffff';
+  const luminance = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+  return luminance > 0.55 ? '#0f172a' : '#ffffff';
 }

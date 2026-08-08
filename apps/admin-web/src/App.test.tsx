@@ -12,7 +12,7 @@ describe('Admin App', () => {
         <App />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('heading', { name: 'InsuraNex' })).toBeInTheDocument();
-    expect(screen.getByText('Sign in to Studio')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(screen.getByText('Sign in to your tenant workspace')).toBeInTheDocument();
   });
 });
