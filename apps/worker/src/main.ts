@@ -1,19 +1,28 @@
 /**
- * Phase 14 — Financial outbox worker.
- * Claims PENDING/RETRY financial_events with FOR UPDATE SKIP LOCKED and posts journals.
+ * Phase 14 financial outbox + Phase 16 document generation worker.
  */
 import { config as loadEnv } from 'dotenv';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
 
-import { createDb, createPool } from '@insuranex/database';
+import { createDb, createPool, documentNumberSequences } from '@insuranex/database';
+import {
+  claimDocumentJobs,
+  createDocumentStorageFromEnv,
+  createPdfRendererFromEnv,
+  HtmlFallbackRenderer,
+  loadDocumentJobRetryConfig,
+  markDocumentJobFailure,
+  processDocumentGenerationJob,
+} from '@insuranex/document-engine';
 import {
   claimFinancialEvents,
   loadOutboxRetryConfig,
   markFinancialEventFailure,
   processFinancialEventToJournal,
 } from '@insuranex/finance-outbox';
+import { and, eq } from 'drizzle-orm';
 
 loadEnv({ path: path.resolve(__dirname, '../../../.env') });
 
@@ -23,6 +32,8 @@ type WorkerStats = {
   succeeded: number;
   retried: number;
   dead: number;
+  documentsProcessed: number;
+  documentsSucceeded: number;
   lastError: string | null;
   lastPollAt: string | null;
   healthy: boolean;
@@ -37,11 +48,24 @@ async function main(): Promise<void> {
   }
 
   const workerId = process.env.WORKER_ID ?? `worker-${randomUUID().slice(0, 8)}`;
-  const config = loadOutboxRetryConfig(process.env);
+  const financeConfig = loadOutboxRetryConfig(process.env);
+  const docConfig = loadDocumentJobRetryConfig(process.env);
   const healthPort = Number(process.env.WORKER_HEALTH_PORT ?? 3010) || 3010;
 
   const pool = createPool(databaseUrl);
   const db = createDb(pool);
+  const storage = createDocumentStorageFromEnv(process.env);
+  let renderer = createPdfRendererFromEnv({
+    ...process.env,
+    DOCUMENT_PDF_RENDERER: process.env.DOCUMENT_PDF_RENDERER ?? 'html',
+  });
+  try {
+    if ((process.env.DOCUMENT_PDF_RENDERER ?? 'html') === 'puppeteer') {
+      renderer = createPdfRendererFromEnv(process.env);
+    }
+  } catch {
+    renderer = new HtmlFallbackRenderer();
+  }
 
   const stats: WorkerStats = {
     startedAt: new Date().toISOString(),
@@ -49,6 +73,8 @@ async function main(): Promise<void> {
     succeeded: 0,
     retried: 0,
     dead: 0,
+    documentsProcessed: 0,
+    documentsSucceeded: 0,
     lastError: null,
     lastPollAt: null,
     healthy: true,
@@ -60,11 +86,6 @@ async function main(): Promise<void> {
         status: stats.healthy ? 'ok' : 'degraded',
         workerId,
         ...stats,
-        config: {
-          maxAttempts: config.maxAttempts,
-          pollBatchSize: config.pollBatchSize,
-          pollIntervalMs: config.pollIntervalMs,
-        },
       });
       res.writeHead(stats.healthy ? 200 : 503, { 'content-type': 'application/json' });
       res.end(body);
@@ -89,44 +110,89 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void shutdown());
   process.on('SIGTERM', () => void shutdown());
 
-  console.log(
-    `[worker] outbox processor started maxAttempts=${config.maxAttempts} batch=${config.pollBatchSize} pollMs=${config.pollIntervalMs}`,
-  );
+  console.log('[worker] finance outbox + document jobs started');
 
   while (!stopping) {
     stats.lastPollAt = new Date().toISOString();
     try {
-      const claimed = await claimFinancialEvents(db, { workerId, config });
-      for (const event of claimed) {
+      const claimedFinance = await claimFinancialEvents(db, { workerId, config: financeConfig });
+      for (const event of claimedFinance) {
         stats.processed += 1;
-        const logBase = {
-          eventId: event.id,
-          tenantId: event.tenantId,
-          eventType: event.eventType,
-          aggregateId: event.aggregateId,
-          attempt: event.attemptCount,
-          correlationId: event.correlationId,
-        };
-        console.log('[worker] EVENT_PROCESSING', JSON.stringify(logBase));
         try {
-          const { journalId } = await processFinancialEventToJournal(db, event, event.actorUserId);
+          await processFinancialEventToJournal(db, event, event.actorUserId);
           stats.succeeded += 1;
-          console.log(
-            '[worker] EVENT_PROCESSED',
-            JSON.stringify({ ...logBase, status: 'PROCESSED', journalId }),
-          );
         } catch (err) {
-          const outcome = await markFinancialEventFailure(db, { event, err, config });
+          const outcome = await markFinancialEventFailure(db, { event, err, config: financeConfig });
           if (outcome === 'DEAD') stats.dead += 1;
           else stats.retried += 1;
-          const message = err instanceof Error ? err.message : String(err);
-          stats.lastError = message;
-          console.error(
-            '[worker] EVENT_FAILURE',
-            JSON.stringify({ ...logBase, status: outcome, error: message.slice(0, 500) }),
-          );
+          stats.lastError = err instanceof Error ? err.message : String(err);
         }
       }
+
+      const claimedDocs = await claimDocumentJobs(db, { workerId, config: docConfig });
+      for (const job of claimedDocs) {
+        stats.documentsProcessed += 1;
+        try {
+          await processDocumentGenerationJob(db, {
+            job,
+            storage,
+            renderer,
+            allocateDocumentNumber: async (tenantId, documentTypeCode) => {
+              const year = new Date().getFullYear();
+              return db.transaction(async (tx) => {
+                let [seq] = await tx
+                  .select()
+                  .from(documentNumberSequences)
+                  .where(
+                    and(
+                      eq(documentNumberSequences.tenantId, tenantId),
+                      eq(documentNumberSequences.documentTypeCode, documentTypeCode),
+                    ),
+                  )
+                  .for('update')
+                  .limit(1);
+                if (!seq) {
+                  const [created] = await tx
+                    .insert(documentNumberSequences)
+                    .values({
+                      tenantId,
+                      documentTypeCode,
+                      prefix: documentTypeCode.slice(0, 3).toUpperCase(),
+                      includeYear: true,
+                      padding: 6,
+                      lastSequence: 0,
+                      yearKey: year,
+                    })
+                    .returning();
+                  seq = created!;
+                }
+                let next = seq.lastSequence + 1;
+                let yearKey = seq.yearKey ?? year;
+                if (seq.includeYear && yearKey !== year) {
+                  next = 1;
+                  yearKey = year;
+                }
+                await tx
+                  .update(documentNumberSequences)
+                  .set({ lastSequence: next, yearKey, updatedAt: new Date() })
+                  .where(
+                    and(
+                      eq(documentNumberSequences.id, seq.id),
+                      eq(documentNumberSequences.tenantId, tenantId),
+                    ),
+                  );
+                const padded = String(next).padStart(seq.padding, '0');
+                return seq.includeYear ? `${seq.prefix}-${yearKey}-${padded}` : `${seq.prefix}-${padded}`;
+              });
+            },
+          });
+          stats.documentsSucceeded += 1;
+        } catch (err) {
+          await markDocumentJobFailure(db, { job, err, config: docConfig });
+          stats.lastError = err instanceof Error ? err.message : String(err);
+        }
+      }
+
       stats.healthy = true;
     } catch (err) {
       stats.healthy = false;
@@ -134,7 +200,7 @@ async function main(): Promise<void> {
       console.error('[worker] poll failed', stats.lastError);
     }
 
-    await sleep(config.pollIntervalMs);
+    await sleep(Math.min(financeConfig.pollIntervalMs, docConfig.pollIntervalMs));
   }
 }
 

@@ -59,6 +59,13 @@ import {
   ProducerDetailPage,
   ProducersListPage,
 } from './pages/distribution/DistributionPages';
+import {
+  DocumentTemplateDetailPage,
+  DocumentTemplatesListPage,
+  DocumentTypesPage,
+  GeneratedDocumentsPage,
+  VariablesPage,
+} from './pages/documents/DocumentsPages';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -147,6 +154,11 @@ export function App() {
             <Route path="/commission/transactions" element={<CommissionTransactionsPage />} />
             <Route path="/commission/statements" element={<CommissionStatementsPage />} />
             <Route path="/commission/payables" element={<CommissionPayablesPage />} />
+            <Route path="/documents/types" element={<DocumentTypesPage />} />
+            <Route path="/documents/templates" element={<DocumentTemplatesListPage />} />
+            <Route path="/documents/templates/:id" element={<DocumentTemplateDetailPage />} />
+            <Route path="/documents/generated" element={<GeneratedDocumentsPage />} />
+            <Route path="/documents/variables" element={<VariablesPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

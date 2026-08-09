@@ -43,6 +43,7 @@ import { seedTenantReinsurance } from './reinsurance-seed';
 import { seedTenantClaims } from './claims-seed';
 import { seedTenantFinance } from './finance-seed';
 import { seedTenantDistribution } from './distribution-seed';
+import { seedTenantDocuments } from './document-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -751,11 +752,13 @@ async function seed(): Promise<void> {
       tenantId: tenantB.tenant.id,
       userId: tenantB.adminId,
     });
+    await seedTenantDocuments(db, tenantA.tenant.id, tenantA.adminId);
+    await seedTenantDocuments(db, tenantB.tenant.id, tenantB.adminId);
 
-    console.log('[seed] Phase 12 development bootstrap complete');
-    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone + RI + Claims + Finance)`);
+    console.log('[seed] Phase 16 development bootstrap complete');
+    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone + RI + Claims + Finance + Documents)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
-    console.log('[seed] Claim number sequences + Chart of Accounts seeded');
+    console.log('[seed] Claim number sequences + Chart of Accounts + Document templates seeded');
   } finally {
     await pool.end();
   }

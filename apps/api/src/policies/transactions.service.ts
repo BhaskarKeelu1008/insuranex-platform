@@ -623,7 +623,9 @@ export class PolicyTransactionsService {
 
     if (type.documentGenerationRequired) {
       try {
-        await this.policiesService.generateDocument(policyId, { documentType: 'POLICY_SCHEDULE' });
+        const docType =
+          type.transactionKind === 'ENDORSEMENT' ? 'ENDORSEMENT_SCHEDULE' : 'POLICY_SCHEDULE';
+        await this.policiesService.generateDocument(policyId, { documentType: docType });
       } catch {
         // document generation is best-effort after execute
       }

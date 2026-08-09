@@ -136,23 +136,15 @@ Transactional financial outbox on `financial_events`; worker processing; retry/D
 
 Money safety; sequence concurrency; tenant mutation audit; producer FK/index; CORS allowlist; Redis login rate limit; pagination; Idempotency-Key; audit read API; index hardening. **No new insurance domains.**
 
-### Phase 16 — Security Hardening (deferred / future)
+### Phase 16 — Production Document Engine + Template CMS
 
-Threat model, optional RLS decision, secret scanning, AI abuse controls — **not started in this phase.**
+Generic document templates/versions, safe variables, HTML→PDF renderer, local/S3 storage, durable document jobs (not financial outbox), Studio CMS, policy/endorsement integration. **No Renewal / Portal / WhatsApp.**
 
-### Phase 17 — Production Readiness
+### Phase 17 — Production Readiness (deferred)
 
 Metrics/tracing/logging, backup/restore drills, performance baselines, runbooks, compliance checklist.
 
-<!-- Historical roadmap labels below retained for reference; actual delivery order uses Phase 14 outbox then Phase 15 hardening above. -->
-
-### (Roadmap archive) WhatsApp / Omnichannel
-
-Adapters; conversation sessions; same tools/engines as web. **Not started.**
-
-### (Roadmap archive) Migration / Integrations
-
-Migration Studio; webhooks; credential refs; event fan-out. **Not started.**
+<!-- Historical roadmap labels retained; delivery order uses Phases 14–16 as implemented. -->
 
 ---
 

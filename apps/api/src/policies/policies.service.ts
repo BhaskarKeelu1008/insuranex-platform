@@ -1,16 +1,13 @@
 import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import {
   LocalDevelopmentStorage,
-  TextScheduleRenderer,
   type DocumentStorage,
-  type DocumentRenderer,
 } from '@insuranex/document-engine';
 import {
   buildIssuanceKey,
   buildPolicyIssuanceSnapshot,
   evaluateIssuanceEligibility,
   formatPolicyNumber,
-  type PolicyIssuanceSnapshot,
 } from '@insuranex/policy-engine';
 import { assertQuoteStatusTransition } from '@insuranex/quote-engine';
 import {
@@ -28,8 +25,8 @@ import {
   quoteVersions,
   type Database,
 } from '@insuranex/database';
-import { AppError } from '@insuranex/shared';
 import { decimalIsNonZero } from '@insuranex/rating-engine';
+import { AppError } from '@insuranex/shared';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import path from 'node:path';
 
@@ -38,6 +35,7 @@ import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { CommissionService } from '../commission/commission.service';
 import { DATABASE } from '../database/database.tokens';
+import { DocumentsService } from '../documents/documents.service';
 import { FinanceService } from '../finance/finance.service';
 import { ReinsuranceService } from '../reinsurance/reinsurance.service';
 import { QuotesService } from '../quotes/quotes.service';
@@ -50,7 +48,6 @@ function notFound(message = 'Policy not found'): never {
 @Injectable()
 export class PoliciesService {
   private readonly storage: DocumentStorage;
-  private readonly renderer: DocumentRenderer;
 
   constructor(
     @Inject(DATABASE) private readonly db: Database,
@@ -59,12 +56,12 @@ export class PoliciesService {
     @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
     private readonly finance: FinanceService,
     private readonly commission: CommissionService,
+    private readonly documentsService: DocumentsService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
       path.resolve(process.cwd(), '../../.local/document-storage');
     this.storage = new LocalDevelopmentStorage(root);
-    this.renderer = new TextScheduleRenderer();
   }
 
   async listPolicies(query?: {
@@ -550,76 +547,38 @@ export class PoliciesService {
     const assembled = await this.getPolicy(policyId);
     const policy = assembled.policy;
     const version = assembled.currentVersion;
-    const snap = policy.snapshot as unknown as PolicyIssuanceSnapshot;
+    const sync = process.env.DOCUMENT_GENERATION_SYNC !== 'false';
 
-    const productName =
-      snap.product?.nameKey && assembled.product
-        ? assembled.product.nameKey
-        : snap.product?.code ?? assembled.product?.code ?? 'Product';
-
-    const rendered = await this.renderer.render({
-      documentType: dto.documentType,
-      policyNumber: policy.policyNumber,
-      currencyCode: snap.currencyCode || policy.currencyCode,
-      customerName: snap.customer?.displayName || policy.customerDisplayName,
-      productName,
-      productCode: snap.product?.code ?? assembled.product?.code,
-      effectiveFrom: snap.effectiveFrom || policy.effectiveFrom.toISOString(),
-      effectiveTo: snap.effectiveTo,
-      totalPayable: snap.totals?.totalPayable || String(policy.totalPayable),
-      risks: assembled.risks.map((r) => ({
-        displayName: r.displayName,
-        riskTypeCode: r.riskTypeCode,
-        fieldValues: (r.fieldValues ?? {}) as Record<string, unknown>,
-      })),
-      covers: assembled.covers.map((c) => ({
-        coverCode: c.coverCode,
-        selected: c.selected,
-        mandatory: c.mandatory,
-      })),
-      premiumComponents: assembled.premiumComponents.map((c) => ({
-        nameKey: c.nameKey,
-        code: c.code,
-        amount: String(c.amount),
-      })),
-      issuedAt: snap.issuedAt || policy.issuedAt?.toISOString() || new Date().toISOString(),
-    });
-
-    const storageKey = `${tenantId}/policies/${policy.id}/v${version.versionNumber}/${rendered.fileName}`;
-    const saved = await this.storage.save({
+    const result = await this.documentsService.enqueueGeneration({
       tenantId,
-      storageKey,
-      fileName: rendered.fileName,
-      contentType: rendered.contentType,
-      body: rendered.body,
+      userId,
+      dto: {
+        documentTypeCode: dto.documentType,
+        sourceType: 'POLICY',
+        sourceId: policy.id,
+        sourceVersionId: version.id,
+        productId: policy.productId,
+        sync,
+      },
     });
 
-    const [doc] = await this.db
-      .insert(policyDocuments)
-      .values({
-        tenantId,
-        policyId: policy.id,
-        policyVersionId: version.id,
-        documentType: dto.documentType,
-        documentNumber: `${policy.policyNumber}-${dto.documentType}`,
-        storageKey: saved.storageKey,
-        contentType: saved.contentType,
-        checksum: saved.checksum,
-        fileName: saved.fileName,
-        metadata: { fromSnapshot: true },
-        generatedBy: userId,
-      })
-      .returning();
+    if (result.document) {
+      const [compat] = await this.db
+        .select()
+        .from(policyDocuments)
+        .where(
+          and(
+            eq(policyDocuments.tenantId, tenantId),
+            eq(policyDocuments.policyId, policy.id),
+            eq(policyDocuments.policyVersionId, version.id),
+          ),
+        )
+        .orderBy(desc(policyDocuments.generatedAt))
+        .limit(1);
+      return compat ?? result.document;
+    }
 
-    await this.audit.write({
-      action: 'DOCUMENT_GENERATE',
-      resourceType: 'POLICY',
-      resourceId: policy.id,
-      result: 'SUCCESS',
-      metadata: { documentId: doc?.id, documentType: dto.documentType },
-    });
-
-    return doc;
+    return { job: result.job, pending: true };
   }
 
   async getDocumentContent(policyId: string, documentId: string) {
