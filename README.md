@@ -8,16 +8,17 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 11 — Claims Settlement + Payment Engine** is implemented on top of Phases 0–10.
+**Phase 12 — Finance / Accounting / General Ledger** is implemented on top of Phases 0–11.
 
-- Deterministic settlement pipeline (limits, deductible, excess, depreciation/recovery/salvage foundations)
-- Versioned settlements, partial payments, idempotency + concurrency balance protection
-- `@insuranex/settlement-engine` + `@insuranex/payment-engine`; finance events for Phase 12 only
-- Docs: [docs/27-settlement-engine.md](./docs/27-settlement-engine.md), [docs/28-payment-engine.md](./docs/28-payment-engine.md), [docs/29-claims-financial-model.md](./docs/29-claims-financial-model.md)
+- Tenant chart of accounts, accounting periods, versioned accounting rules
+- Financial event ingestion from policies, endorsements, claims, settlements, and reinsurance
+- `@insuranex/accounting-engine` — double-entry journals, posting, reversal, balance checks
+- GL balances, trial balance, account statements, receivables/payables foundations
+- Docs: [docs/30-finance-domain.md](./docs/30-finance-domain.md), [docs/31-accounting-engine.md](./docs/31-accounting-engine.md), [docs/32-general-ledger.md](./docs/32-general-ledger.md)
 
-Also includes **Phase 10 — Generic Claims + FNOL Engine** (`@insuranex/claim-engine`, `@insuranex/coverage-engine`, docs 24–26).
+**Phase 11 — Claims Settlement + Payment Engine** is complete (docs 27–29).
 
-**Not started:** Accounting / General Ledger / Bank integration / Reinsurance settlement.
+**Not started:** Bank integration / reconciliation.
 
 ### Local security bootstrap (dev only)
 

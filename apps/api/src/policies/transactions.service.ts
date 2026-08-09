@@ -33,6 +33,7 @@ import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { FinanceService } from '../finance/finance.service';
 import { ReinsuranceService } from '../reinsurance/reinsurance.service';
 import { PoliciesService } from './policies.service';
 import type { CreateTransactionDto, DecideDto, UpdateTransactionDto } from './transactions.dto';
@@ -48,6 +49,7 @@ export class PolicyTransactionsService {
     private readonly audit: AuditService,
     private readonly policiesService: PoliciesService,
     @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
+    private readonly finance: FinanceService,
   ) {}
 
   async listTypes(policyId: string) {
@@ -592,6 +594,42 @@ export class PolicyTransactionsService {
       }
     } catch {
       // reinsurance allocation is best-effort foundation hook
+    }
+
+    // Phase 12 — premium adjustment / refund financial events (adjustment only)
+    try {
+      const adjustment = impact.premiumAdjustment ?? '0';
+      if (Number(adjustment) !== 0) {
+        const eventType =
+          type.transactionKind === 'CANCELLATION' || Number(adjustment) < 0
+            ? Number(adjustment) < 0
+              ? 'PREMIUM_ADJUSTED'
+              : 'PREMIUM_REFUNDED'
+            : 'PREMIUM_ADJUSTED';
+        await this.finance.ingestEventInternal({
+          tenantId,
+          userId,
+          dto: {
+            eventType: eventType === 'PREMIUM_REFUNDED' ? 'PREMIUM_ADJUSTED' : eventType,
+            sourceModule: 'POLICY_TRANSACTION',
+            sourceId: tx.id,
+            currencyCode: assembled.policy.currencyCode,
+            amount: adjustment,
+            adjustment,
+            idempotencyKey: `PREMIUM_ADJUSTED:POLICY_TRANSACTION:${tx.id}`,
+            metadata: {
+              policyId,
+              transactionKind: type.transactionKind,
+              transactionTypeCode: tx.transactionTypeCode,
+              product: assembled.product?.code ?? null,
+              customerId: assembled.policy.customerId,
+            },
+            autoPost: true,
+          },
+        });
+      }
+    } catch {
+      // accounting posting is best-effort after endorsement execute
     }
 
     await this.audit.write({

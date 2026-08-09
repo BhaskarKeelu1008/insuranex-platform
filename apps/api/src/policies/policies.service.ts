@@ -34,6 +34,7 @@ import path from 'node:path';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { FinanceService } from '../finance/finance.service';
 import { ReinsuranceService } from '../reinsurance/reinsurance.service';
 import { QuotesService } from '../quotes/quotes.service';
 import type { GenerateDocumentDto, IssueFromQuoteDto } from './policies.dto';
@@ -52,6 +53,7 @@ export class PoliciesService {
     private readonly audit: AuditService,
     private readonly quotesService: QuotesService,
     @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
+    private readonly finance: FinanceService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -424,6 +426,35 @@ export class PoliciesService {
       }
     } catch {
       // reinsurance allocation foundation — best-effort after issuance
+    }
+
+    // Phase 12 — premium written financial event (best-effort)
+    try {
+      const assembled = await this.getPolicy(policyId);
+      await this.finance.ingestEventInternal({
+        tenantId,
+        userId,
+        dto: {
+          eventType: 'PREMIUM_WRITTEN',
+          sourceModule: 'POLICY',
+          sourceId: policyId,
+          currencyCode: assembled.policy.currencyCode,
+          amount: String(assembled.policy.totalPremium ?? '0'),
+          tax: String(assembled.policy.totalTax ?? '0'),
+          fee: String(assembled.policy.totalFees ?? '0'),
+          idempotencyKey: `PREMIUM_WRITTEN:POLICY:${policyId}`,
+          metadata: {
+            policyNumber: assembled.policy.policyNumber,
+            productId: assembled.policy.productId,
+            product: assembled.product?.code ?? null,
+            policyId,
+            customerId: assembled.policy.customerId,
+          },
+          autoPost: true,
+        },
+      });
+    } catch {
+      // accounting posting is best-effort; business issuance already committed
     }
 
     await this.audit.write({

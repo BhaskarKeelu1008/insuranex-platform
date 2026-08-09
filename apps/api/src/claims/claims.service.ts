@@ -39,6 +39,7 @@ import path from 'node:path';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { FinanceService } from '../finance/finance.service';
 import type {
   AssignDto,
   DecideDto,
@@ -56,6 +57,7 @@ export class ClaimsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
+    private readonly finance: FinanceService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -396,6 +398,33 @@ export class ClaimsService {
       metadata: { fnol: true, policyId: policy.id },
     });
 
+    // Phase 12 — initial claim reserve financial event
+    try {
+      if (Number(dto.estimatedLoss) !== 0) {
+        await this.finance.ingestEventInternal({
+          tenantId,
+          userId,
+          dto: {
+            eventType: 'CLAIM_RESERVE_CREATED',
+            sourceModule: 'CLAIM',
+            sourceId: claimId,
+            currencyCode: policy.currencyCode,
+            amount: dto.estimatedLoss,
+            idempotencyKey: `CLAIM_RESERVE_CREATED:CLAIM:${claimId}`,
+            metadata: {
+              claimId,
+              policyId: policy.id,
+              product: productCode ?? null,
+              lob: lobCode ?? null,
+            },
+            autoPost: true,
+          },
+        });
+      }
+    } catch {
+      // accounting is best-effort after FNOL
+    }
+
     return this.getClaim(claimId);
   }
 
@@ -576,6 +605,36 @@ export class ClaimsService {
       result: 'SUCCESS',
       metadata: { amount: dto.amount, version: updated.versionNumber },
     });
+
+    // Phase 12 — reserve change posts adjustment only
+    try {
+      if (Number(adj.adjustment) !== 0) {
+        await this.finance.ingestEventInternal({
+          tenantId,
+          userId,
+          dto: {
+            eventType: 'CLAIM_RESERVE_CHANGED',
+            sourceModule: 'CLAIM',
+            sourceId: `${id}:v${nextReserveVersion}`,
+            currencyCode: claim.currencyCode,
+            amount: adj.adjustment,
+            adjustment: adj.adjustment,
+            idempotencyKey: `CLAIM_RESERVE_CHANGED:CLAIM:${id}:v${nextReserveVersion}`,
+            metadata: {
+              claimId: id,
+              policyId: claim.policyId,
+              product: claim.productCode,
+              lob: claim.lobCode,
+              oldAmount: reserve.currentAmount,
+              newAmount: dto.amount,
+            },
+            autoPost: true,
+          },
+        });
+      }
+    } catch {
+      // accounting is best-effort after reserve update
+    }
 
     return this.getClaim(id);
   }
