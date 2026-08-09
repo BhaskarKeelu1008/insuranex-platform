@@ -117,12 +117,18 @@ importers:
       '@insuranex/database':
         specifier: workspace:*
         version: link:../../database
+      '@insuranex/document-engine':
+        specifier: workspace:*
+        version: link:../../packages/document-engine
       '@insuranex/experience-engine':
         specifier: workspace:*
         version: link:../../packages/experience-engine
       '@insuranex/form-engine':
         specifier: workspace:*
         version: link:../../packages/form-engine
+      '@insuranex/policy-engine':
+        specifier: workspace:*
+        version: link:../../packages/policy-engine
       '@insuranex/product-engine':
         specifier: workspace:*
         version: link:../../packages/product-engine
@@ -419,6 +425,9 @@ importers:
         specifier: workspace:*
         version: link:../shared
     devDependencies:
+      '@types/node':
+        specifier: ^22.17.0
+        version: 22.20.1
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
@@ -485,6 +494,22 @@ importers:
 
   packages/notification-engine:
     dependencies:
+      '@insuranex/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
+
+  packages/policy-engine:
+    dependencies:
+      '@insuranex/quote-engine':
+        specifier: workspace:*
+        version: link:../quote-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared

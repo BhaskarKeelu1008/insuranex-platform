@@ -1,0 +1,643 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  LocalDevelopmentStorage,
+  TextScheduleRenderer,
+  type DocumentStorage,
+  type DocumentRenderer,
+} from '@insuranex/document-engine';
+import {
+  buildIssuanceKey,
+  buildPolicyIssuanceSnapshot,
+  evaluateIssuanceEligibility,
+  formatPolicyNumber,
+  type PolicyIssuanceSnapshot,
+} from '@insuranex/policy-engine';
+import { assertQuoteStatusTransition } from '@insuranex/quote-engine';
+import {
+  insuranceProducts,
+  policies,
+  policyCovers,
+  policyDocuments,
+  policyNumberSequences,
+  policyParties,
+  policyPremiumComponents,
+  policyRisks,
+  policyVersions,
+  quotes,
+  quoteVersions,
+  type Database,
+} from '@insuranex/database';
+import { AppError } from '@insuranex/shared';
+import { and, asc, desc, eq, ilike } from 'drizzle-orm';
+import path from 'node:path';
+
+import { AuditService } from '../audit/audit.service';
+import { RequestContext } from '../common/request-context';
+import { DATABASE } from '../database/database.tokens';
+import { QuotesService } from '../quotes/quotes.service';
+import type { GenerateDocumentDto, IssueFromQuoteDto } from './policies.dto';
+
+function notFound(message = 'Policy not found'): never {
+  throw new AppError('NOT_FOUND', message, 404);
+}
+
+@Injectable()
+export class PoliciesService {
+  private readonly storage: DocumentStorage;
+  private readonly renderer: DocumentRenderer;
+
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly audit: AuditService,
+    private readonly quotesService: QuotesService,
+  ) {
+    const root =
+      process.env.DOCUMENT_STORAGE_ROOT ??
+      path.resolve(process.cwd(), '../../.local/document-storage');
+    this.storage = new LocalDevelopmentStorage(root);
+    this.renderer = new TextScheduleRenderer();
+  }
+
+  async listPolicies(query?: { q?: string; status?: string; productId?: string }) {
+    const { tenantId } = RequestContext.requirePrincipal();
+    const filters = [eq(policies.tenantId, tenantId)];
+    if (query?.status) filters.push(eq(policies.status, query.status as typeof policies.$inferSelect.status));
+    if (query?.productId) filters.push(eq(policies.productId, query.productId));
+
+    let items = await this.db
+      .select()
+      .from(policies)
+      .where(and(...filters))
+      .orderBy(desc(policies.createdAt));
+
+    if (query?.q?.trim()) {
+      const q = query.q.trim().toLowerCase();
+      const quoteRows = await this.db
+        .select({ id: quotes.id, quoteNumber: quotes.quoteNumber })
+        .from(quotes)
+        .where(and(eq(quotes.tenantId, tenantId), ilike(quotes.quoteNumber, `%${query.q.trim()}%`)));
+      const quoteIds = new Set(quoteRows.map((r) => r.id));
+      items = items.filter(
+        (p) =>
+          p.policyNumber.toLowerCase().includes(q) ||
+          p.customerDisplayName.toLowerCase().includes(q) ||
+          quoteIds.has(p.quoteId),
+      );
+    }
+
+    return { items };
+  }
+
+  async getPolicy(id: string) {
+    const { tenantId } = RequestContext.requirePrincipal();
+    const policy = await this.findPolicy(tenantId, id);
+    return this.assemblePolicy(tenantId, policy);
+  }
+
+  async listRisks(id: string) {
+    const assembled = await this.getPolicy(id);
+    return { items: assembled.risks };
+  }
+
+  async listCovers(id: string) {
+    const assembled = await this.getPolicy(id);
+    return { items: assembled.covers };
+  }
+
+  async listDocuments(id: string) {
+    const assembled = await this.getPolicy(id);
+    return { items: assembled.documents };
+  }
+
+  async issueFromQuote(quoteId: string, dto: IssueFromQuoteDto) {
+    const { tenantId, userId } = RequestContext.requirePrincipal();
+
+    await this.audit.write({
+      action: 'ISSUE_REQUESTED',
+      resourceType: 'POLICY',
+      resourceId: null,
+      result: 'SUCCESS',
+      metadata: { quoteId },
+    });
+
+    const assembled = await this.quotesService.getQuote(quoteId);
+    const quote = assembled.quote;
+    const version = assembled.currentVersion;
+    const issuanceKey = buildIssuanceKey(quote.id, version.id);
+
+    const existing = await this.db
+      .select()
+      .from(policies)
+      .where(and(eq(policies.tenantId, tenantId), eq(policies.issuanceKey, issuanceKey)))
+      .limit(1);
+    if (existing[0]) {
+      await this.audit.write({
+        action: 'ISSUE',
+        resourceType: 'POLICY',
+        resourceId: existing[0].id,
+        result: 'SUCCESS',
+        metadata: { idempotent: true, quoteId, issuanceKey },
+      });
+      return this.getPolicy(existing[0].id);
+    }
+
+    const pendingApprovals = assembled.approvals.filter((a) => a.status === 'PENDING').length;
+    const mandatoryMissing = assembled.covers.filter((c) => c.mandatory && !c.selected).length;
+    const selectedCovers = assembled.covers.filter((c) => c.selected);
+    const hasPremium =
+      Number(quote.totalPayable) > 0 ||
+      assembled.premiumComponents.some((c) => c.componentType !== 'TOTAL' && Number(c.amount) !== 0);
+
+    const eligibility = evaluateIssuanceEligibility({
+      quoteStatus: quote.status,
+      quoteExpiryDate: quote.expiryDate,
+      customerDisplayName: quote.customerDisplayName,
+      productVersionId: quote.productVersionId,
+      risksCount: assembled.risks.length,
+      selectedCoversCount: selectedCovers.length,
+      mandatoryCoversMissing: mandatoryMissing,
+      hasPremium,
+      pendingApprovals,
+    });
+    if (eligibility.length) {
+      throw new AppError('VALIDATION_FAILED', 'Quote is not eligible for policy issuance', 400, {
+        issues: eligibility,
+      });
+    }
+
+    assertQuoteStatusTransition(quote.status as 'APPROVED', 'CONVERTED');
+
+    const effectiveFrom = dto.effectiveFrom
+      ? new Date(dto.effectiveFrom)
+      : quote.effectiveDate
+        ? new Date(quote.effectiveDate)
+        : new Date();
+    const effectiveTo = dto.effectiveTo
+      ? new Date(dto.effectiveTo)
+      : quote.expiryDate
+        ? new Date(quote.expiryDate)
+        : null;
+    const issuedAt = new Date();
+
+    const snapshot = buildPolicyIssuanceSnapshot({
+      issuedAt,
+      currencyCode: quote.currencyCode,
+      effectiveFrom,
+      effectiveTo,
+      quote: {
+        id: quote.id,
+        quoteNumber: quote.quoteNumber,
+        versionId: version.id,
+        versionNumber: version.versionNumber,
+        status: quote.status,
+      },
+      customer: {
+        id: quote.customerId,
+        displayName: quote.customerDisplayName,
+        partyType: quote.customerPartyType,
+      },
+      product: {
+        id: quote.productId,
+        code: assembled.product?.code,
+        nameKey: assembled.product?.nameKey,
+        versionId: quote.productVersionId,
+      },
+      quoteConfigSnapshot: quote.configSnapshot as Record<string, unknown>,
+      inputSnapshot: (version.inputSnapshot ?? {}) as Record<string, unknown>,
+      calculationTrace: (version.calculationTrace ?? {}) as Record<string, unknown>,
+      ruleResult: (version.ruleResult ?? {}) as Record<string, unknown>,
+      risks: assembled.risks.map((r) => ({
+        riskTypeCode: r.riskTypeCode,
+        sequence: r.sequence,
+        displayName: r.displayName,
+        fieldValues: r.fieldValues,
+      })),
+      covers: assembled.covers.map((c) => ({
+        coverCode: c.coverCode,
+        selected: c.selected,
+        mandatory: c.mandatory,
+        assignmentKind: c.assignmentKind,
+        limitAmount: c.limitAmount,
+        deductibleAmount: c.deductibleAmount,
+      })),
+      premiumComponents: assembled.premiumComponents.map((c) => ({
+        componentType: c.componentType,
+        code: c.code,
+        nameKey: c.nameKey,
+        amount: c.amount,
+        currencyCode: c.currencyCode,
+        displayOrder: c.displayOrder,
+      })),
+      totals: {
+        totalPremium: String(quote.totalPremium),
+        totalTax: String(quote.totalTax),
+        totalFees: String(quote.totalFees),
+        totalPayable: String(quote.totalPayable),
+      },
+    });
+
+    let policyId: string;
+    try {
+      policyId = await this.db.transaction(async (tx) => {
+        const policyNumber = await this.allocatePolicyNumber(tx, tenantId);
+
+        const [policy] = await tx
+          .insert(policies)
+          .values({
+            tenantId,
+            policyNumber,
+            currentVersionNumber: 1,
+            quoteId: quote.id,
+            quoteVersionId: version.id,
+            issuanceKey,
+            customerId: quote.customerId,
+            customerDisplayName: quote.customerDisplayName,
+            lobId: quote.lobId,
+            productId: quote.productId,
+            productVersionId: quote.productVersionId,
+            subClassId: quote.subClassId,
+            currencyCode: quote.currencyCode,
+            status: 'ISSUED',
+            effectiveFrom,
+            effectiveTo,
+            issuedAt,
+            issuedBy: userId,
+            totalPremium: String(quote.totalPremium),
+            totalTax: String(quote.totalTax),
+            totalFees: String(quote.totalFees),
+            totalPayable: String(quote.totalPayable),
+            snapshot: snapshot as unknown as Record<string, unknown>,
+            createdBy: userId,
+            updatedBy: userId,
+          })
+          .returning();
+
+        if (!policy) throw new AppError('INTERNAL', 'Failed to create policy', 500);
+
+        const [policyVersion] = await tx
+          .insert(policyVersions)
+          .values({
+            tenantId,
+            policyId: policy.id,
+            versionNumber: 1,
+            status: 'ISSUED',
+            quoteVersionId: version.id,
+            productVersionId: quote.productVersionId,
+            snapshot: snapshot as unknown as Record<string, unknown>,
+            totalPremium: String(quote.totalPremium),
+            totalTax: String(quote.totalTax),
+            totalFees: String(quote.totalFees),
+            totalPayable: String(quote.totalPayable),
+            effectiveFrom,
+            effectiveTo,
+            issuedAt,
+            issuedBy: userId,
+          })
+          .returning();
+
+        if (!policyVersion) throw new AppError('INTERNAL', 'Failed to create policy version', 500);
+
+        await tx.insert(policyParties).values({
+          tenantId,
+          policyId: policy.id,
+          policyVersionId: policyVersion.id,
+          customerId: quote.customerId,
+          role: 'POLICYHOLDER',
+          displayName: quote.customerDisplayName,
+          partySnapshot: {
+            partyType: quote.customerPartyType,
+            displayName: quote.customerDisplayName,
+          },
+        });
+
+        const riskIdBySeq = new Map<number, string>();
+        for (const risk of assembled.risks) {
+          const [row] = await tx
+            .insert(policyRisks)
+            .values({
+              tenantId,
+              policyId: policy.id,
+              policyVersionId: policyVersion.id,
+              riskTypeCode: risk.riskTypeCode,
+              riskReference: `${risk.riskTypeCode}-${risk.sequence}`,
+              sequence: risk.sequence,
+              displayName: risk.displayName || risk.riskTypeCode,
+              fieldValues: (risk.fieldValues ?? {}) as Record<string, unknown>,
+              riskSnapshot: {
+                riskTypeCode: risk.riskTypeCode,
+                sequence: risk.sequence,
+                fieldValues: risk.fieldValues,
+              },
+            })
+            .returning();
+          if (row) riskIdBySeq.set(risk.sequence, row.id);
+        }
+
+        if (assembled.covers.length) {
+          await tx.insert(policyCovers).values(
+            assembled.covers.map((c) => ({
+              tenantId,
+              policyId: policy.id,
+              policyVersionId: policyVersion.id,
+              policyRiskId: riskIdBySeq.get(1) ?? null,
+              coverCode: c.coverCode,
+              assignmentKind: c.assignmentKind,
+              selected: c.selected,
+              mandatory: c.mandatory,
+              limitAmount: c.limitAmount,
+              deductibleAmount: c.deductibleAmount,
+              excessAmount: c.excessAmount,
+              sublimitAmount: c.sublimitAmount,
+              premiumAmount: null,
+              coverSnapshot: {
+                coverCode: c.coverCode,
+                assignmentKind: c.assignmentKind,
+                selected: c.selected,
+                mandatory: c.mandatory,
+              },
+            })),
+          );
+        }
+
+        if (assembled.premiumComponents.length) {
+          await tx.insert(policyPremiumComponents).values(
+            assembled.premiumComponents.map((c) => ({
+              tenantId,
+              policyId: policy.id,
+              policyVersionId: policyVersion.id,
+              componentType: c.componentType,
+              code: c.code,
+              nameKey: c.nameKey,
+              amount: String(c.amount),
+              currencyCode: c.currencyCode,
+              displayOrder: c.displayOrder,
+              metadata: (c.metadata ?? {}) as Record<string, unknown>,
+            })),
+          );
+        }
+
+        await tx
+          .update(quotes)
+          .set({ status: 'CONVERTED', updatedBy: userId, updatedAt: new Date() })
+          .where(and(eq(quotes.id, quote.id), eq(quotes.tenantId, tenantId)));
+        await tx
+          .update(quoteVersions)
+          .set({ status: 'CONVERTED' })
+          .where(and(eq(quoteVersions.id, version.id), eq(quoteVersions.tenantId, tenantId)));
+
+        return policy.id;
+      });
+    } catch (err) {
+      // Concurrent duplicate issuance — return existing
+      if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
+        const [again] = await this.db
+          .select()
+          .from(policies)
+          .where(and(eq(policies.tenantId, tenantId), eq(policies.issuanceKey, issuanceKey)))
+          .limit(1);
+        if (again) return this.getPolicy(again.id);
+      }
+      throw err;
+    }
+
+    if (dto.generateDocuments !== false) {
+      await this.generateDocument(policyId, { documentType: 'POLICY_SCHEDULE' });
+      await this.generateDocument(policyId, { documentType: 'POLICY_CERTIFICATE' });
+    }
+
+    await this.audit.write({
+      action: 'ISSUE',
+      resourceType: 'POLICY',
+      resourceId: policyId,
+      result: 'SUCCESS',
+      metadata: { quoteId, issuanceKey },
+    });
+    await this.audit.write({
+      action: 'CONVERT',
+      resourceType: 'QUOTE',
+      resourceId: quoteId,
+      result: 'SUCCESS',
+      metadata: { policyId },
+    });
+
+    return this.getPolicy(policyId);
+  }
+
+  async generateDocument(policyId: string, dto: GenerateDocumentDto) {
+    const { tenantId, userId } = RequestContext.requirePrincipal();
+    const assembled = await this.getPolicy(policyId);
+    const policy = assembled.policy;
+    const version = assembled.currentVersion;
+    const snap = policy.snapshot as unknown as PolicyIssuanceSnapshot;
+
+    const productName =
+      snap.product?.nameKey && assembled.product
+        ? assembled.product.nameKey
+        : snap.product?.code ?? assembled.product?.code ?? 'Product';
+
+    const rendered = await this.renderer.render({
+      documentType: dto.documentType,
+      policyNumber: policy.policyNumber,
+      currencyCode: snap.currencyCode || policy.currencyCode,
+      customerName: snap.customer?.displayName || policy.customerDisplayName,
+      productName,
+      productCode: snap.product?.code ?? assembled.product?.code,
+      effectiveFrom: snap.effectiveFrom || policy.effectiveFrom.toISOString(),
+      effectiveTo: snap.effectiveTo,
+      totalPayable: snap.totals?.totalPayable || String(policy.totalPayable),
+      risks: assembled.risks.map((r) => ({
+        displayName: r.displayName,
+        riskTypeCode: r.riskTypeCode,
+        fieldValues: (r.fieldValues ?? {}) as Record<string, unknown>,
+      })),
+      covers: assembled.covers.map((c) => ({
+        coverCode: c.coverCode,
+        selected: c.selected,
+        mandatory: c.mandatory,
+      })),
+      premiumComponents: assembled.premiumComponents.map((c) => ({
+        nameKey: c.nameKey,
+        code: c.code,
+        amount: String(c.amount),
+      })),
+      issuedAt: snap.issuedAt || policy.issuedAt?.toISOString() || new Date().toISOString(),
+    });
+
+    const storageKey = `${tenantId}/policies/${policy.id}/v${version.versionNumber}/${rendered.fileName}`;
+    const saved = await this.storage.save({
+      tenantId,
+      storageKey,
+      fileName: rendered.fileName,
+      contentType: rendered.contentType,
+      body: rendered.body,
+    });
+
+    const [doc] = await this.db
+      .insert(policyDocuments)
+      .values({
+        tenantId,
+        policyId: policy.id,
+        policyVersionId: version.id,
+        documentType: dto.documentType,
+        documentNumber: `${policy.policyNumber}-${dto.documentType}`,
+        storageKey: saved.storageKey,
+        contentType: saved.contentType,
+        checksum: saved.checksum,
+        fileName: saved.fileName,
+        metadata: { fromSnapshot: true },
+        generatedBy: userId,
+      })
+      .returning();
+
+    await this.audit.write({
+      action: 'DOCUMENT_GENERATE',
+      resourceType: 'POLICY',
+      resourceId: policy.id,
+      result: 'SUCCESS',
+      metadata: { documentId: doc?.id, documentType: dto.documentType },
+    });
+
+    return doc;
+  }
+
+  async getDocumentContent(policyId: string, documentId: string) {
+    const { tenantId } = RequestContext.requirePrincipal();
+    await this.findPolicy(tenantId, policyId);
+    const [doc] = await this.db
+      .select()
+      .from(policyDocuments)
+      .where(
+        and(
+          eq(policyDocuments.id, documentId),
+          eq(policyDocuments.policyId, policyId),
+          eq(policyDocuments.tenantId, tenantId),
+        ),
+      )
+      .limit(1);
+    if (!doc) notFound('Document not found');
+    const body = await this.storage.read(doc.storageKey);
+    return { document: doc, body: body.toString('utf8') };
+  }
+
+  // ─── internals ────────────────────────────────────────────────────────────
+
+  private async assemblePolicy(tenantId: string, policy: typeof policies.$inferSelect) {
+    const [version] = await this.db
+      .select()
+      .from(policyVersions)
+      .where(
+        and(
+          eq(policyVersions.policyId, policy.id),
+          eq(policyVersions.tenantId, tenantId),
+          eq(policyVersions.versionNumber, policy.currentVersionNumber),
+        ),
+      )
+      .limit(1);
+    if (!version) notFound('Policy version not found');
+
+    const [risks, covers, premiumComponents, parties, documents, product, quote] = await Promise.all([
+      this.db
+        .select()
+        .from(policyRisks)
+        .where(eq(policyRisks.policyVersionId, version.id))
+        .orderBy(asc(policyRisks.sequence)),
+      this.db.select().from(policyCovers).where(eq(policyCovers.policyVersionId, version.id)),
+      this.db
+        .select()
+        .from(policyPremiumComponents)
+        .where(eq(policyPremiumComponents.policyVersionId, version.id))
+        .orderBy(asc(policyPremiumComponents.displayOrder)),
+      this.db.select().from(policyParties).where(eq(policyParties.policyVersionId, version.id)),
+      this.db
+        .select()
+        .from(policyDocuments)
+        .where(and(eq(policyDocuments.policyId, policy.id), eq(policyDocuments.tenantId, tenantId)))
+        .orderBy(desc(policyDocuments.generatedAt)),
+      this.db
+        .select()
+        .from(insuranceProducts)
+        .where(and(eq(insuranceProducts.id, policy.productId), eq(insuranceProducts.tenantId, tenantId)))
+        .limit(1),
+      this.db
+        .select()
+        .from(quotes)
+        .where(and(eq(quotes.id, policy.quoteId), eq(quotes.tenantId, tenantId)))
+        .limit(1),
+    ]);
+
+    return {
+      policy,
+      product: product[0] ?? null,
+      quote: quote[0] ?? null,
+      currentVersion: version,
+      risks,
+      covers,
+      premiumComponents,
+      parties,
+      documents,
+    };
+  }
+
+  private async findPolicy(tenantId: string, id: string) {
+    const [row] = await this.db
+      .select()
+      .from(policies)
+      .where(and(eq(policies.id, id), eq(policies.tenantId, tenantId)))
+      .limit(1);
+    if (!row) notFound();
+    return row;
+  }
+
+  private async allocatePolicyNumber(
+    tx: { select: Database['select']; insert: Database['insert']; update: Database['update'] },
+    tenantId: string,
+  ): Promise<string> {
+    const year = new Date().getFullYear();
+    let [seq] = await tx
+      .select()
+      .from(policyNumberSequences)
+      .where(eq(policyNumberSequences.tenantId, tenantId))
+      .limit(1);
+
+    if (!seq) {
+      const [created] = await tx
+        .insert(policyNumberSequences)
+        .values({
+          tenantId,
+          prefix: 'POL',
+          includeYear: true,
+          padding: 6,
+          lastSequence: 0,
+          yearKey: year,
+        })
+        .returning();
+      seq = created!;
+    }
+
+    // Lock-friendly increment using UPDATE … RETURNING pattern via read-modify-write in transaction
+    let next = seq.lastSequence + 1;
+    let yearKey = seq.yearKey;
+    if (seq.includeYear && seq.yearKey !== year) {
+      next = 1;
+      yearKey = year;
+    }
+
+    await tx
+      .update(policyNumberSequences)
+      .set({ lastSequence: next, yearKey, updatedAt: new Date() })
+      .where(eq(policyNumberSequences.id, seq.id));
+
+    return formatPolicyNumber(
+      {
+        prefix: seq.prefix,
+        includeYear: seq.includeYear,
+        padding: seq.padding,
+        lastSequence: next,
+        yearKey,
+        channelCode: seq.channelCode,
+      },
+      next,
+      year,
+    );
+  }
+}

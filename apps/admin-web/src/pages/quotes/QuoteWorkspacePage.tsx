@@ -65,6 +65,7 @@ type QuoteDetail = {
     submit: boolean;
     approve: boolean;
     decline: boolean;
+    issuePolicy: boolean;
   };
   currentVersion: {
     calculationTrace: Record<string, unknown>;
@@ -219,6 +220,25 @@ export function QuoteWorkspacePage() {
     }
   }
 
+  async function onIssuePolicy() {
+    if (!detail) return;
+    setBusy(true);
+    setInfo(null);
+    try {
+      const issued = await apiFetch<{ policy: { id: string } }>(`/policies/from-quote/${id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ generateDocuments: true }),
+      });
+      setInfo(t('policies.issued'));
+      navigate(`/policies/${issued.policy.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function onAction(path: 'submit' | 'approve' | 'decline') {
     setBusy(true);
     try {
@@ -300,6 +320,11 @@ export function QuoteWorkspacePage() {
             {actions.approve && hasPermission('QUOTE:APPROVE') ? (
               <Button disabled={busy} onClick={() => void onAction('approve')}>
                 {t('quotes.actions.approve')}
+              </Button>
+            ) : null}
+            {actions.issuePolicy && hasPermission('POLICY:ISSUE') ? (
+              <Button disabled={busy} onClick={() => void onIssuePolicy()}>
+                {t('policies.issue')}
               </Button>
             ) : null}
             {actions.decline && hasPermission('QUOTE:DECLINE') ? (

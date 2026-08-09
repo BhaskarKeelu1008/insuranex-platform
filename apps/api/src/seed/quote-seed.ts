@@ -2,6 +2,7 @@ import {
   businessRules,
   createDb,
   insuranceProducts,
+  policyNumberSequences,
   quoteNumberSequences,
 } from '@insuranex/database';
 import { and, eq } from 'drizzle-orm';
@@ -41,6 +42,22 @@ export async function seedTenantQuotes(
     await db.insert(quoteNumberSequences).values({
       tenantId: opts.tenantId,
       prefix: 'Q',
+      includeYear: true,
+      padding: 6,
+      lastSequence: 0,
+      yearKey: new Date().getFullYear(),
+    });
+  }
+
+  const existingPolicySeq = await db
+    .select()
+    .from(policyNumberSequences)
+    .where(eq(policyNumberSequences.tenantId, opts.tenantId))
+    .limit(1);
+  if (!existingPolicySeq[0]) {
+    await db.insert(policyNumberSequences).values({
+      tenantId: opts.tenantId,
+      prefix: 'POL',
       includeYear: true,
       padding: 6,
       lastSequence: 0,

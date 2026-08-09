@@ -1,7 +1,7 @@
 /**
- * Development-only bootstrap seed (Phase 2–6).
+ * Development-only bootstrap seed (Phase 2–7).
  * Creates Tenant A / Tenant B with distinct experience themes, translations,
- * example fields, GI LOB/products, quote rules/pricing, and Example Customer Form.
+ * example fields, GI LOB/products, quote/policy number sequences, and Example Customer Form.
  * NEVER use default credentials in production.
  */
 import { config as loadEnv } from 'dotenv';
@@ -710,7 +710,7 @@ async function seed(): Promise<void> {
       includeMotorAgeRule: true,
     });
 
-    console.log('[seed] Phase 6 development bootstrap complete');
+    console.log('[seed] Phase 7 development bootstrap complete');
     console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
   } finally {

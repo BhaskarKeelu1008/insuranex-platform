@@ -765,6 +765,7 @@ export class QuotesService {
       submit: ['RATED', 'REFERRED'].includes(status),
       approve: ['APPROVAL_PENDING', 'REFERRED'].includes(status),
       decline: ['APPROVAL_PENDING', 'REFERRED', 'RATED', 'DRAFT'].includes(status),
+      issuePolicy: status === 'APPROVED',
     };
   }
 
