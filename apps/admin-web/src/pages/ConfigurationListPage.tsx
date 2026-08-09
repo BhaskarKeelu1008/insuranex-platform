@@ -5,6 +5,7 @@ import { Alert, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, Tex
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StudioPageHeader } from '../components/StudioPageHeader';
+import { useExperience } from '../experience/ExperienceContext';
 
 type ConfigItem = {
   id: string;
@@ -17,6 +18,7 @@ type ConfigItem = {
 
 export function ConfigurationListPage() {
   const { hasPermission } = useAuth();
+  const { t } = useExperience();
   const toast = useToast();
   const [items, setItems] = useState<ConfigItem[]>([]);
   const [q, setQ] = useState('');
@@ -34,11 +36,11 @@ export function ConfigurationListPage() {
       setItems(result.items);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load');
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [q]);
+  }, [q, t]);
 
   useEffect(() => {
     void load();
@@ -51,47 +53,47 @@ export function ConfigurationListPage() {
         method: 'POST',
         body: JSON.stringify({ code, name, componentType, scope: 'TENANT', payload: {} }),
       });
-      toast.push('Configuration created.', 'success');
+      toast.push(t('config.created'), 'success');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create failed');
+      setError(err instanceof Error ? err.message : t('common.error'));
     }
   }
 
   return (
     <div>
       <StudioPageHeader
-        title="Configuration Items"
-        description="Versioned configuration registry for your tenant"
-        breadcrumbs={[{ label: 'Configuration' }, { label: 'Items' }]}
+        title={t('config.title')}
+        description={t('config.description')}
+        breadcrumbs={[{ label: t('nav.configuration') }, { label: t('nav.items') }]}
       />
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       <Card>
         <TextInput
-          label="Search"
-          placeholder="Search code or name"
+          label={t('common.search')}
+          placeholder={t('config.search')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </Card>
 
       {hasPermission('CONFIGURATION:CREATE') ? (
-        <Card header={<h2 className="inx-card-title">Create configuration</h2>} style={{ marginTop: '1rem' }}>
+        <Card header={<h2 className="inx-card-title">{t('config.create')}</h2>} style={{ marginTop: '1rem' }}>
           <form
             onSubmit={(e) => void onCreate(e)}
             style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}
           >
-            <TextInput label="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-            <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-            <TextSelect label="Type" value={componentType} onChange={(e) => setComponentType(e.target.value)}>
+            <TextInput label={t('common.code')} value={code} onChange={(e) => setCode(e.target.value)} required />
+            <TextInput label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} required />
+            <TextSelect label={t('common.type')} value={componentType} onChange={(e) => setComponentType(e.target.value)}>
               <option value="GENERIC">GENERIC</option>
               <option value="MODULE">MODULE</option>
               <option value="MENU">MENU</option>
               <option value="SCREEN">SCREEN</option>
             </TextSelect>
             <div style={{ alignSelf: 'end' }}>
-              <Button type="submit">Create</Button>
+              <Button type="submit">{t('common.create')}</Button>
             </div>
           </form>
         </Card>
@@ -103,30 +105,30 @@ export function ConfigurationListPage() {
           rows={items}
           empty={
             <EmptyState
-              title="No configuration items"
-              description="Create your first configuration artifact to begin versioning."
+              title={t('config.emptyTitle')}
+              description={t('config.emptyDescription')}
             />
           }
           columns={[
             {
               key: 'code',
-              header: 'Code',
+              header: t('common.code'),
               render: (item) => (
                 <Link to={`/configuration/items/${item.id}`} style={{ color: 'var(--inx-color-accent)' }}>
                   <code>{item.code}</code>
                 </Link>
               ),
             },
-            { key: 'name', header: 'Name', render: (item) => item.name },
-            { key: 'type', header: 'Type', render: (item) => item.componentType },
+            { key: 'name', header: t('common.name'), render: (item) => item.name },
+            { key: 'type', header: t('common.type'), render: (item) => item.componentType },
             {
               key: 'version',
-              header: 'Version',
+              header: t('common.version'),
               render: (item) => (item.latestVersion ? `v${item.latestVersion.versionNumber}` : '—'),
             },
             {
               key: 'status',
-              header: 'Status',
+              header: t('common.status'),
               render: (item) =>
                 item.latestVersion ? <StatusBadge status={item.latestVersion.status} /> : '—',
             },

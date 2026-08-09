@@ -1,21 +1,42 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import { Alert, Button, Card, TextInput } from '@insuranex/ui';
-import { DEFAULT_THEME, themeToCssVariables } from '@insuranex/experience-engine';
+import { Alert, BrandLogo, Button, Card, TextInput, PLATFORM_BRANDING } from '@insuranex/ui';
+import {
+  DEFAULT_THEME,
+  themeToCssVariables,
+  type TenantTheme,
+} from '@insuranex/experience-engine';
 
+import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 
-/** Platform fallback branding before tenant experience loads (login is pre-auth). */
-function ensureFallbackTheme(): void {
-  const vars = themeToCssVariables(DEFAULT_THEME);
+type PublicBranding = {
+  found: boolean;
+  tenantCode: string;
+  name: string | null;
+  defaultLocale: string;
+  theme: TenantTheme;
+};
+
+function applyTheme(theme: TenantTheme): void {
+  if (typeof document === 'undefined') return;
+  const vars = themeToCssVariables(theme);
   const root = document.documentElement;
   for (const [key, value] of Object.entries(vars)) {
     root.style.setProperty(key, value);
   }
+  root.style.backgroundColor = theme.colors.background;
+  root.style.color = theme.colors.text;
+  const favicon = theme.branding.faviconUrl || PLATFORM_BRANDING.favicon;
+  let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  link.href = favicon;
 }
-
-ensureFallbackTheme();
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -25,6 +46,38 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [branding, setBranding] = useState<PublicBranding | null>(null);
+
+  useEffect(() => {
+    applyTheme(DEFAULT_THEME);
+  }, []);
+
+  useEffect(() => {
+    const code = tenantCode.trim();
+    if (!code) {
+      applyTheme(DEFAULT_THEME);
+      setBranding(null);
+      return;
+    }
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      void apiFetch<PublicBranding>(`/experience/branding/${encodeURIComponent(code)}`)
+        .then((res) => {
+          if (cancelled) return;
+          setBranding(res);
+          applyTheme(res.theme);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          applyTheme(DEFAULT_THEME);
+          setBranding(null);
+        });
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(handle);
+    };
+  }, [tenantCode]);
 
   if (!loading && user) {
     return <Navigate to="/dashboard" replace />;
@@ -43,17 +96,36 @@ export function LoginPage() {
     }
   }
 
+  const theme = branding?.theme ?? DEFAULT_THEME;
+  const loginBg = theme.branding.loginBackgroundUrl;
+  const logoUrl = theme.branding.logoUrl;
+
   return (
     <div className="inx-login">
-      <div className="inx-login__bg" />
+      <div
+        className="inx-login__bg"
+        style={
+          loginBg
+            ? {
+                backgroundImage: `linear-gradient(120deg, color-mix(in srgb, ${theme.colors.primary} 72%, transparent), color-mix(in srgb, ${theme.colors.secondary} 55%, transparent)), url(${loginBg})`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }
+            : {
+                background: `linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.secondary} 55%, ${theme.colors.accent} 100%)`,
+              }
+        }
+      />
       <div className="inx-login__panel">
         <div className="inx-login__brand">
-          <div className="inx-sidebar__logo-fallback" style={{ margin: '0 auto 0.75rem', width: 44, height: 44, fontSize: 14 }}>
-            IN
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '0.85rem' }}>
+            <BrandLogo logoUrl={logoUrl} variant="full" height={40} alt={branding?.name ?? 'InsuraNex'} />
           </div>
           <h1 className="inx-display">Welcome back</h1>
           <p className="inx-secondary" style={{ marginTop: '0.4rem' }}>
-            Sign in to your tenant workspace
+            {branding?.found && branding.name
+              ? `Sign in to ${branding.name}`
+              : 'Sign in to your tenant workspace'}
           </p>
         </div>
 

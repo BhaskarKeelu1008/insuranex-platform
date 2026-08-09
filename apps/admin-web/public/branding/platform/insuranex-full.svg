@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img" aria-label="InsuraNex">
+  <defs>
+    <linearGradient id="inxFull" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0B3A5B"/>
+      <stop offset="1" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#inxFull)"/>
+  <path fill="#FFFFFF" d="M32 10c8.5 5.2 14 12.2 14 21.2 0 10.4-6.4 17.8-14 22.8-7.6-5-14-12.4-14-22.8C18 22.2 23.5 15.2 32 10z"/>
+  <path fill="#0B3A5B" d="M32 16.2c5.9 3.8 9.7 8.8 9.7 15 0 7.4-4.5 12.9-9.7 16.8-5.2-3.9-9.7-9.4-9.7-16.8 0-6.2 3.8-11.2 9.7-15z"/>
+  <circle cx="32" cy="31" r="5.2" fill="#FFFFFF"/>
+  <path stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" d="M32 24.2v3.2M32 34.6v3.2M25.2 31h3.2M35.6 31h3.2"/>
+  <text x="80" y="42" fill="#0B3A5B" font-family="Segoe UI, Arial, sans-serif" font-size="28" font-weight="700" letter-spacing="-0.5">InsuraNex</text>
+</svg>

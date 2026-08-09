@@ -1,3 +1,5 @@
+import { BrandLogo } from './BrandLogo';
+
 export function ThemePreview({
   logoUrl,
   productName = 'Studio',
@@ -9,13 +11,7 @@ export function ThemePreview({
     <div className="inx-theme-preview" aria-hidden>
       <div className="inx-theme-preview__bar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          {logoUrl ? (
-            <img src={logoUrl} alt="" style={{ width: 24, height: 24, objectFit: 'contain' }} />
-          ) : (
-            <div className="inx-sidebar__logo-fallback" style={{ width: 24, height: 24, fontSize: 9 }}>
-              IN
-            </div>
-          )}
+          <BrandLogo logoUrl={logoUrl} height={24} alt="" />
           <strong style={{ fontSize: '0.85rem' }}>{productName}</strong>
         </div>
         <span className="inx-caption">Profile</span>

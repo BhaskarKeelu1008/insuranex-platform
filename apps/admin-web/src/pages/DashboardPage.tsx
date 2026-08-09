@@ -10,7 +10,7 @@ import { useExperience } from '../experience/ExperienceContext';
 
 export function DashboardPage() {
   const { user, hasPermission } = useAuth();
-  const { context, formatCurrencyValue } = useExperience();
+  const { context, formatCurrencyValue, t } = useExperience();
   const [loading, setLoading] = useState(true);
   const [counts, setCounts] = useState({
     users: 0,
@@ -49,12 +49,23 @@ export function DashboardPage() {
     void load();
   }, [hasPermission]);
 
+  const description = [
+    user?.tenant?.name,
+    context?.locale,
+    context?.currency.currencyCode,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div>
       <StudioPageHeader
-        title={`Welcome, ${user?.firstName ?? 'Admin'}`}
-        description={`${user?.tenant?.name ?? 'Tenant'} · ${context?.locale ?? ''} · ${context?.currency.currencyCode ?? ''}`}
-        breadcrumbs={[{ label: 'Platform' }, { label: 'Dashboard' }]}
+        title={t('dashboard.welcome', { name: user?.firstName ?? 'Admin' })}
+        description={description || t('dashboard.description')}
+        breadcrumbs={[
+          { label: t('dashboard.breadcrumb.platform') },
+          { label: t('dashboard.breadcrumb.dashboard') },
+        ]}
       />
 
       <div
@@ -74,76 +85,88 @@ export function DashboardPage() {
           </>
         ) : (
           <>
-            <MetricCard label="Active users" value={counts.users} hint="In this tenant" />
-            <MetricCard label="Configuration items" value={counts.configs} hint="Tenant-scoped" />
-            <MetricCard label="Forms" value={counts.forms} hint={`${counts.publishedForms} published`} />
             <MetricCard
-              label="Currency sample"
+              label={t('dashboard.activeUsers')}
+              value={counts.users}
+              hint={t('dashboard.inThisTenant')}
+            />
+            <MetricCard
+              label={t('dashboard.configItems')}
+              value={counts.configs}
+              hint={t('dashboard.tenantScoped')}
+            />
+            <MetricCard
+              label={t('dashboard.forms')}
+              value={counts.forms}
+              hint={`${counts.publishedForms} ${t('dashboard.publishedForms')}`}
+            />
+            <MetricCard
+              label={t('dashboard.currencySample')}
               value={formatCurrencyValue(1_000_000.5)}
-              hint="Presentation only"
+              hint={t('dashboard.presentationOnly')}
             />
           </>
         )}
       </div>
 
       <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
-        <Card header={<h2 className="inx-card-title">Quick actions</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('dashboard.quickActions')}</h2>}>
           <div style={{ display: 'grid', gap: '0.55rem' }}>
             {hasPermission('CONFIGURATION:CREATE') ? (
               <Link to="/configuration/items">
                 <Button variant="secondary" block leftIcon={<Boxes size={16} />}>
-                  Create configuration
+                  {t('dashboard.createConfig')}
                 </Button>
               </Link>
             ) : null}
             {hasPermission('FIELD:CREATE') ? (
               <Link to="/configuration/fields">
                 <Button variant="secondary" block leftIcon={<ClipboardList size={16} />}>
-                  Manage fields
+                  {t('dashboard.manageFields')}
                 </Button>
               </Link>
             ) : null}
             {hasPermission('FORM:CREATE') ? (
               <Link to="/forms">
                 <Button variant="secondary" block leftIcon={<FormInput size={16} />}>
-                  Create form
+                  {t('dashboard.createForm')}
                 </Button>
               </Link>
             ) : null}
             {hasPermission('EXPERIENCE:VIEW') ? (
               <Link to="/experience">
                 <Button variant="secondary" block leftIcon={<Palette size={16} />}>
-                  Manage experience
+                  {t('dashboard.manageExperience')}
                 </Button>
               </Link>
             ) : null}
             {hasPermission('USER:VIEW') ? (
               <Link to="/security/users">
                 <Button variant="secondary" block leftIcon={<Users size={16} />}>
-                  Manage users
+                  {t('dashboard.manageUsers')}
                 </Button>
               </Link>
             ) : null}
           </div>
         </Card>
 
-        <Card header={<h2 className="inx-card-title">System health</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('dashboard.systemHealth')}</h2>}>
           <div style={{ display: 'grid', gap: '0.75rem' }}>
-            <HealthRow label="API" value="Operational" />
-            <HealthRow label="Authentication" value="Ready" />
-            <HealthRow label="Experience context" value={context ? 'Loaded' : 'Pending'} />
-            <HealthRow label="Timezone" value={context?.timezone ?? 'UTC'} />
+            <HealthRow label={t('dashboard.api')} value={t('dashboard.operational')} />
+            <HealthRow label={t('dashboard.authentication')} value={t('dashboard.ready')} />
+            <HealthRow
+              label={t('dashboard.experienceContext')}
+              value={context ? t('dashboard.loaded') : t('dashboard.pending')}
+            />
+            <HealthRow label={t('dashboard.timezone')} value={context?.timezone ?? 'UTC'} />
           </div>
         </Card>
 
-        <Card header={<h2 className="inx-card-title">Recent activity</h2>}>
-          <p className="inx-secondary">
-            Audit events are recorded for identity, configuration, experience, and form mutations.
-            Continue in Configuration or Security modules.
-          </p>
+        <Card header={<h2 className="inx-card-title">{t('dashboard.recentActivity')}</h2>}>
+          <p className="inx-secondary">{t('dashboard.recentActivityBody')}</p>
           <div style={{ marginTop: '0.85rem' }}>
             <Link to="/configuration/items">
-              <Button size="sm">Open configuration</Button>
+              <Button size="sm">{t('dashboard.openConfiguration')}</Button>
             </Link>
           </div>
         </Card>

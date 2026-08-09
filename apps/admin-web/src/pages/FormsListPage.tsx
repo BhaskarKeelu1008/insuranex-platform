@@ -32,7 +32,7 @@ export function FormsListPage() {
       setItems(res.items);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load forms');
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -62,32 +62,32 @@ export function FormsListPage() {
           },
         }),
       });
-      toast.push(res.message || 'Form created.', 'success');
+      toast.push(res.message || t('form.created'), 'success');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create failed');
+      setError(err instanceof Error ? err.message : t('common.error'));
     }
   }
 
   return (
     <div>
       <StudioPageHeader
-        title={t('nav.forms') === 'nav.forms' ? 'Forms' : t('nav.forms')}
-        description="Build and publish dynamic forms using the shared form engine"
-        breadcrumbs={[{ label: 'Configuration' }, { label: 'Forms' }]}
+        title={t('forms.title')}
+        description={t('forms.description')}
+        breadcrumbs={[{ label: t('nav.configuration') }, { label: t('forms.title') }]}
         actions={
           hasPermission('FORM:CREATE') ? (
-            <Button onClick={() => void createForm()}>Create form</Button>
+            <Button onClick={() => void createForm()}>{t('forms.create')}</Button>
           ) : null
         }
       />
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       {hasPermission('FORM:CREATE') ? (
-        <Card header={<h2 className="inx-card-title">New form</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('forms.newForm')}</h2>}>
           <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
-            <TextInput label="Code" value={code} onChange={(e) => setCode(e.target.value)} />
-            <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} />
+            <TextInput label={t('common.code')} value={code} onChange={(e) => setCode(e.target.value)} />
+            <TextInput label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         </Card>
       ) : null}
@@ -98,11 +98,11 @@ export function FormsListPage() {
           rows={items}
           empty={
             <EmptyState
-              title="No forms yet"
-              description="Create your first form to start building dynamic experiences."
+              title={t('forms.emptyTitle')}
+              description={t('forms.emptyDescription')}
               action={
                 hasPermission('FORM:CREATE') ? (
-                  <Button onClick={() => void createForm()}>Create Form</Button>
+                  <Button onClick={() => void createForm()}>{t('forms.create')}</Button>
                 ) : null
               }
             />
@@ -110,17 +110,17 @@ export function FormsListPage() {
           columns={[
             {
               key: 'code',
-              header: 'Code',
+              header: t('common.code'),
               render: (item) => (
                 <Link to={`/forms/${item.id}`} style={{ color: 'var(--inx-color-accent)' }}>
                   <code>{item.code}</code>
                 </Link>
               ),
             },
-            { key: 'name', header: 'Name', render: (item) => item.name },
+            { key: 'name', header: t('common.name'), render: (item) => item.name },
             {
               key: 'draft',
-              header: 'Latest',
+              header: t('forms.latest'),
               render: (item) =>
                 item.latestVersion ? (
                   <>
@@ -133,7 +133,7 @@ export function FormsListPage() {
             },
             {
               key: 'published',
-              header: 'Published',
+              header: t('common.published'),
               render: (item) =>
                 item.publishedVersion ? `v${item.publishedVersion.versionNumber}` : '—',
             },

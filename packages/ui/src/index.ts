@@ -10,3 +10,5 @@ export { Alert } from './Alert';
 export { Dialog, ConfirmDialog } from './Dialog';
 export { ToastProvider, useToast } from './Toast';
 export { ThemePreview } from './ThemePreview';
+export { BrandLogo } from './BrandLogo';
+export { PLATFORM_BRANDING, resolveBrandLogoUrl, type BrandLogoVariant } from './branding';

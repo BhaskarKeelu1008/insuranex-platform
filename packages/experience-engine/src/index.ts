@@ -5,3 +5,5 @@ export * from './format';
 export * from './theme';
 export * from './message-codes';
 export * from './context';
+export * from './currency-presets';
+export * from './catalog/platform-messages';
