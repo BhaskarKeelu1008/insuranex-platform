@@ -6,3 +6,5 @@ export * from './quotes';
 export * from './policies';
 export * from './policy-transactions';
 export * from './reinsurance';
+export * from './claims';
+export * from './settlements';

@@ -102,6 +102,36 @@ export const PHASE9_PERMISSIONS = [
   { resource: 'REINSURANCE', action: 'VIEW_ALLOCATION', description: 'View reinsurance allocations' },
 ] as const;
 
+export const PHASE10_PERMISSIONS = [
+  { resource: 'CLAIM', action: 'VIEW', description: 'View claims' },
+  { resource: 'CLAIM', action: 'CREATE', description: 'Create FNOL / claims' },
+  { resource: 'CLAIM', action: 'EDIT', description: 'Edit claims and notes' },
+  { resource: 'CLAIM', action: 'VALIDATE', description: 'Verify claim coverage' },
+  { resource: 'CLAIM', action: 'REFER', description: 'Refer claims' },
+  { resource: 'CLAIM', action: 'APPROVE', description: 'Approve claims' },
+  { resource: 'CLAIM', action: 'REJECT', description: 'Reject claims' },
+  { resource: 'CLAIM', action: 'ASSIGN', description: 'Assign claim handlers' },
+  { resource: 'CLAIM', action: 'RESERVE_VIEW', description: 'View claim reserves' },
+  { resource: 'CLAIM', action: 'RESERVE_EDIT', description: 'Update claim reserves' },
+  { resource: 'CLAIM', action: 'DOCUMENT_VIEW', description: 'View claim documents' },
+  { resource: 'CLAIM', action: 'DOCUMENT_UPLOAD', description: 'Upload claim documents' },
+] as const;
+
+export const PHASE11_PERMISSIONS = [
+  { resource: 'SETTLEMENT', action: 'VIEW', description: 'View claim settlements' },
+  { resource: 'SETTLEMENT', action: 'CREATE', description: 'Create claim settlements' },
+  { resource: 'SETTLEMENT', action: 'EDIT', description: 'Edit settlement inputs / assessments' },
+  { resource: 'SETTLEMENT', action: 'CALCULATE', description: 'Recalculate settlements' },
+  { resource: 'SETTLEMENT', action: 'SUBMIT', description: 'Submit settlements for approval' },
+  { resource: 'SETTLEMENT', action: 'APPROVE', description: 'Approve settlements' },
+  { resource: 'SETTLEMENT', action: 'REJECT', description: 'Reject settlements' },
+  { resource: 'PAYMENT', action: 'VIEW', description: 'View claim payments' },
+  { resource: 'PAYMENT', action: 'CREATE', description: 'Request claim payments' },
+  { resource: 'PAYMENT', action: 'APPROVE', description: 'Approve claim payments' },
+  { resource: 'PAYMENT', action: 'PROCESS', description: 'Process claim payments' },
+  { resource: 'PAYMENT', action: 'CANCEL', description: 'Cancel claim payments' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -111,6 +141,8 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE7_PERMISSIONS,
   ...PHASE8_PERMISSIONS,
   ...PHASE9_PERMISSIONS,
+  ...PHASE10_PERMISSIONS,
+  ...PHASE11_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

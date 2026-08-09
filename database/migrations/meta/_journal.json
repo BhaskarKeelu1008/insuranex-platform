@@ -57,6 +57,20 @@
       "when": 1786260000000,
       "tag": "0007_phase9_reinsurance",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1786270000000,
+      "tag": "0008_phase10_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1786280000000,
+      "tag": "0009_phase11_settlement_payment",
+      "breakpoints": true
     }
   ]
 }
