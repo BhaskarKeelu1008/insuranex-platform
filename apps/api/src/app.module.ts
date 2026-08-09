@@ -25,6 +25,7 @@ import { ClaimsModule } from './claims/claims.module';
 import { FinanceModule } from './finance/finance.module';
 import { DistributionModule } from './distribution/distribution.module';
 import { CommissionModule } from './commission/commission.module';
+import { DocumentsModule } from './documents/documents.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { CommissionModule } from './commission/commission.module';
     FinanceModule,
     DistributionModule,
     CommissionModule,
+    DocumentsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

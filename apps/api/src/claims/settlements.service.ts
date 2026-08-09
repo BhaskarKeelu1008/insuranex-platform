@@ -47,6 +47,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { DocumentsService } from '../documents/documents.service';
 import { FinanceService } from '../finance/finance.service';
 import type {
   AssessmentDto,
@@ -64,6 +65,7 @@ export class SettlementsService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
     private readonly finance: FinanceService,
+    private readonly documentsService: DocumentsService,
   ) {}
 
   async listSettlements(claimId: string) {
@@ -374,6 +376,24 @@ export class SettlementsService {
       result: 'SUCCESS',
       metadata: { claimId },
     });
+
+    // Phase 16 — settlement letter when CLAIM_SETTLEMENT template is published (best-effort)
+    try {
+      await this.documentsService.enqueueGeneration({
+        tenantId,
+        userId,
+        dto: {
+          documentTypeCode: 'CLAIM_SETTLEMENT',
+          sourceType: 'SETTLEMENT',
+          sourceId: settlementId,
+          sourceVersionId: settlementId,
+          sync: process.env.DOCUMENT_GENERATION_SYNC !== 'false',
+        },
+      });
+    } catch {
+      // document generation is best-effort when template not published
+    }
+
     return { settlement: updated };
   }
 

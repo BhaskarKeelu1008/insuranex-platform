@@ -41,6 +41,7 @@ import { AuditService } from '../audit/audit.service';
 import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { DocumentsService } from '../documents/documents.service';
 import { FinanceService } from '../finance/finance.service';
 import type {
   AssignDto,
@@ -60,6 +61,7 @@ export class ClaimsService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
     private readonly finance: FinanceService,
+    private readonly documentsService: DocumentsService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -432,6 +434,22 @@ export class ClaimsService {
       result: 'SUCCESS',
       metadata: { fnol: true, policyId: policy.id },
     });
+
+    // Phase 16 — claim acknowledgement (configured template; best-effort)
+    try {
+      await this.documentsService.enqueueGeneration({
+        tenantId,
+        userId,
+        dto: {
+          documentTypeCode: 'CLAIM_ACKNOWLEDGEMENT',
+          sourceType: 'CLAIM',
+          sourceId: claimId,
+          sync: process.env.DOCUMENT_GENERATION_SYNC !== 'false',
+        },
+      });
+    } catch {
+      // document generation is best-effort when template not published
+    }
 
     return this.getClaim(claimId);
   }

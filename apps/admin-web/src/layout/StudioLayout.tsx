@@ -34,6 +34,9 @@ import {
   Percent,
   FileSpreadsheet,
   Receipt,
+  Files,
+  Braces,
+  Tags,
 } from 'lucide-react';
 import { BrandLogo, Button } from '@insuranex/ui';
 
@@ -116,6 +119,15 @@ const NAV: NavGroup[] = [
       { to: '/commission/transactions', labelKey: 'commission.transactions.title', icon: Receipt, permission: 'COMMISSION:VIEW' },
       { to: '/commission/statements', labelKey: 'commission.statements.title', icon: FileSpreadsheet, permission: 'COMMISSION:REPORT_VIEW' },
       { to: '/commission/payables', labelKey: 'commission.payables.title', icon: Wallet, permission: 'COMMISSION:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.documents',
+    items: [
+      { to: '/documents/types', labelKey: 'documents.types.title', icon: Tags, permission: 'DOCUMENT:VIEW' },
+      { to: '/documents/templates', labelKey: 'documents.templates.title', icon: FileText, permission: 'DOCUMENT:VIEW' },
+      { to: '/documents/generated', labelKey: 'documents.generated.title', icon: Files, permission: 'DOCUMENT:VIEW' },
+      { to: '/documents/variables', labelKey: 'documents.variables.title', icon: Braces, permission: 'DOCUMENT:VIEW' },
     ],
   },
   {

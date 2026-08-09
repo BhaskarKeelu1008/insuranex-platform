@@ -7,7 +7,9 @@ export const issueFromQuoteSchema = z.object({
 });
 
 export const generateDocumentSchema = z.object({
-  documentType: z.enum(['POLICY_SCHEDULE', 'POLICY_CERTIFICATE']).default('POLICY_SCHEDULE'),
+  documentType: z
+    .enum(['POLICY_SCHEDULE', 'POLICY_CERTIFICATE', 'ENDORSEMENT_SCHEDULE', 'ENDORSEMENT_CERTIFICATE'])
+    .default('POLICY_SCHEDULE'),
 });
 
 export const listPoliciesQuerySchema = z.object({

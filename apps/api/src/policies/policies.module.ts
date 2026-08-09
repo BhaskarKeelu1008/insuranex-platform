@@ -2,6 +2,7 @@ import { Module, forwardRef } from '@nestjs/common';
 
 import { AuditModule } from '../audit/audit.module';
 import { CommissionModule } from '../commission/commission.module';
+import { DocumentsModule } from '../documents/documents.module';
 import { FinanceModule } from '../finance/finance.module';
 import { QuotesModule } from '../quotes/quotes.module';
 import { ReinsuranceModule } from '../reinsurance/reinsurance.module';
@@ -17,6 +18,7 @@ import { PolicyTransactionsService } from './transactions.service';
     forwardRef(() => ReinsuranceModule),
     FinanceModule,
     CommissionModule,
+    DocumentsModule,
   ],
   controllers: [PoliciesController, PolicyTransactionsController],
   providers: [PoliciesService, PolicyTransactionsService],

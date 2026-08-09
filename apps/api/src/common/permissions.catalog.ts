@@ -161,6 +161,19 @@ export const PHASE14_PERMISSIONS = [
   { resource: 'OUTBOX', action: 'REPLAY', description: 'Replay dead or failed financial outbox events' },
 ] as const;
 
+export const PHASE16_PERMISSIONS = [
+  { resource: 'DOCUMENT', action: 'VIEW', description: 'View document types, templates, and generated documents' },
+  { resource: 'DOCUMENT', action: 'CREATE', description: 'Create document templates' },
+  { resource: 'DOCUMENT', action: 'EDIT', description: 'Edit draft document templates' },
+  { resource: 'DOCUMENT', action: 'VALIDATE', description: 'Validate document template versions' },
+  { resource: 'DOCUMENT', action: 'SUBMIT', description: 'Submit document templates to UAT' },
+  { resource: 'DOCUMENT', action: 'APPROVE', description: 'Approve document templates' },
+  { resource: 'DOCUMENT', action: 'PUBLISH', description: 'Publish document template versions' },
+  { resource: 'DOCUMENT', action: 'GENERATE', description: 'Request document generation' },
+  { resource: 'DOCUMENT', action: 'DOWNLOAD', description: 'Download generated documents' },
+  { resource: 'DOCUMENT', action: 'REGENERATE', description: 'Regenerate documents with a new template version' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -175,6 +188,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE12_PERMISSIONS,
   ...PHASE13_PERMISSIONS,
   ...PHASE14_PERMISSIONS,
+  ...PHASE16_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];
