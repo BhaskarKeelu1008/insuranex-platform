@@ -19,6 +19,7 @@ import { FormsModule } from './forms/forms.module';
 import { InsuranceModule } from './insurance/insurance.module';
 import { QuotesModule } from './quotes/quotes.module';
 import { PoliciesModule } from './policies/policies.module';
+import { ReinsuranceModule } from './reinsurance/reinsurance.module';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { PoliciesModule } from './policies/policies.module';
     InsuranceModule,
     QuotesModule,
     PoliciesModule,
+    ReinsuranceModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

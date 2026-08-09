@@ -127,6 +127,11 @@ export function PolicyDetailPage() {
                 {t('txn.new')}
               </Button>
             ) : null}
+            {hasPermission('REINSURANCE:VIEW_ALLOCATION') ? (
+              <Button variant="secondary" onClick={() => navigate(`/policies/${id}/reinsurance`)}>
+                {t('ri.allocations.title')}
+              </Button>
+            ) : null}
             {hasPermission('POLICY:DOCUMENT_GENERATE') ? (
               <>
                 <Button variant="secondary" disabled={busy} onClick={() => void generate('POLICY_SCHEDULE')}>

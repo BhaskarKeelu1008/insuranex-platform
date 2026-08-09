@@ -26,6 +26,13 @@ import { PolicyDetailPage } from './pages/policies/PolicyDetailPage';
 import { PolicyTransactionDetailPage } from './pages/policies/PolicyTransactionDetailPage';
 import { PolicyTransactionNewPage } from './pages/policies/PolicyTransactionNewPage';
 import { PolicyTransactionsPage } from './pages/policies/PolicyTransactionsPage';
+import { PolicyReinsurancePage } from './pages/reinsurance/PolicyReinsurancePage';
+import { ReinsuranceBrokersPage, ReinsuranceReinsurersPage } from './pages/reinsurance/ReinsuranceMastersPage';
+import { ReinsuranceProgramsPage } from './pages/reinsurance/ReinsuranceProgramsPage';
+import {
+  ReinsuranceTreatiesPage,
+  ReinsuranceTreatyDetailPage,
+} from './pages/reinsurance/ReinsuranceTreatiesPage';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -86,6 +93,12 @@ export function App() {
               path="/policies/:id/transactions/:transactionId"
               element={<PolicyTransactionDetailPage />}
             />
+            <Route path="/reinsurance/programs" element={<ReinsuranceProgramsPage />} />
+            <Route path="/reinsurance/treaties" element={<ReinsuranceTreatiesPage />} />
+            <Route path="/reinsurance/treaties/:id" element={<ReinsuranceTreatyDetailPage />} />
+            <Route path="/reinsurance/reinsurers" element={<ReinsuranceReinsurersPage />} />
+            <Route path="/reinsurance/brokers" element={<ReinsuranceBrokersPage />} />
+            <Route path="/policies/:id/reinsurance" element={<PolicyReinsurancePage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />
