@@ -23,6 +23,7 @@ import {
   policyPremiumComponents,
   policyRisks,
   policyVersions,
+  producers,
   quotes,
   quoteVersions,
   type Database,
@@ -33,6 +34,7 @@ import path from 'node:path';
 
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
+import { CommissionService } from '../commission/commission.service';
 import { DATABASE } from '../database/database.tokens';
 import { FinanceService } from '../finance/finance.service';
 import { ReinsuranceService } from '../reinsurance/reinsurance.service';
@@ -54,6 +56,7 @@ export class PoliciesService {
     private readonly quotesService: QuotesService,
     @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
     private readonly finance: FinanceService,
+    private readonly commission: CommissionService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -245,6 +248,34 @@ export class PoliciesService {
       policyId = await this.db.transaction(async (tx) => {
         const policyNumber = await this.allocatePolicyNumber(tx, tenantId);
 
+        let producerCode: string | null = null;
+        let producerSnapshot: Record<string, unknown> = {
+          producerId: quote.producerId ?? null,
+          channel: quote.channel,
+          distributionChannelCode: quote.distributionChannelCode ?? quote.channel ?? 'DIRECT',
+          capturedAt: issuedAt.toISOString(),
+        };
+        if (quote.producerId) {
+          const [prod] = await tx
+            .select()
+            .from(producers)
+            .where(eq(producers.id, quote.producerId))
+            .limit(1);
+          if (prod) {
+            producerCode = prod.producerCode;
+            producerSnapshot = {
+              producerId: prod.id,
+              producerCode: prod.producerCode,
+              producerType: prod.producerType,
+              name: prod.name,
+              channel: quote.channel,
+              distributionChannelCode:
+                quote.distributionChannelCode ?? quote.channel ?? 'DIRECT',
+              capturedAt: issuedAt.toISOString(),
+            };
+          }
+        }
+
         const [policy] = await tx
           .insert(policies)
           .values({
@@ -270,6 +301,12 @@ export class PoliciesService {
             totalTax: String(quote.totalTax),
             totalFees: String(quote.totalFees),
             totalPayable: String(quote.totalPayable),
+            producerId: quote.producerId ?? null,
+            servicingProducerId: quote.servicingProducerId ?? null,
+            distributionChannelCode:
+              quote.distributionChannelCode ?? quote.channel ?? 'DIRECT',
+            producerCode,
+            producerSnapshot,
             snapshot: snapshot as unknown as Record<string, unknown>,
             createdBy: userId,
             updatedBy: userId,
@@ -455,6 +492,22 @@ export class PoliciesService {
       });
     } catch {
       // accounting posting is best-effort; business issuance already committed
+    }
+
+    // Phase 13 — commission earned (best-effort)
+    try {
+      await this.commission.calculateInternal({
+        tenantId,
+        userId,
+        dto: {
+          policyId,
+          sourceEvent: 'POLICY_ISSUED',
+          transactionType: 'EARNED',
+          autoPostFinance: true,
+        },
+      });
+    } catch {
+      // commission calculation is best-effort after issuance
     }
 
     await this.audit.write({

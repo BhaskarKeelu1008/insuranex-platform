@@ -43,12 +43,33 @@ type PolicyDetail = {
   }>;
 };
 
+type PolicyCommission = {
+  policy: {
+    id: string;
+    policyNumber: string;
+    producerId: string | null;
+    producerCode: string | null;
+    distributionChannelCode: string | null;
+    currencyCode: string;
+  };
+  transactions: Array<{
+    id: string;
+    transactionType: string;
+    commissionAmount: string;
+    currencyCode: string;
+    status: string;
+    createdAt: string;
+  }>;
+  totalCommission: string;
+};
+
 export function PolicyDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
   const { t, formatCurrencyValue } = useExperience();
   const [detail, setDetail] = useState<PolicyDetail | null>(null);
+  const [commission, setCommission] = useState<PolicyCommission | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [docContent, setDocContent] = useState<string | null>(null);
@@ -59,10 +80,18 @@ export function PolicyDetailPage() {
       const res = await apiFetch<PolicyDetail>(`/policies/${id}`);
       setDetail(res);
       setError(null);
+      if (hasPermission('COMMISSION:VIEW')) {
+        try {
+          const comm = await apiFetch<PolicyCommission>(`/commission/policies/${id}`);
+          setCommission(comm);
+        } catch {
+          setCommission(null);
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('error.loadFailed'));
     }
-  }, [id, t]);
+  }, [id, t, hasPermission]);
 
   useEffect(() => {
     void load();
@@ -253,6 +282,52 @@ export function PolicyDetailPage() {
             </div>
           </div>
         </Card>
+
+        {hasPermission('COMMISSION:VIEW') && commission ? (
+          <Card>
+            <h3 style={{ marginTop: 0 }}>{t('commission.policy.title')}</h3>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', fontSize: 14, marginBottom: 12 }}>
+              <div>
+                <strong>{t('distribution.channels.title')}:</strong>{' '}
+                {commission.policy.distributionChannelCode ?? '—'}
+              </div>
+              <div>
+                <strong>{t('distribution.producers.title')}:</strong>{' '}
+                {commission.policy.producerCode ? (
+                  commission.policy.producerId ? (
+                    <Link to={`/distribution/producers/${commission.policy.producerId}`}>
+                      {commission.policy.producerCode}
+                    </Link>
+                  ) : (
+                    commission.policy.producerCode
+                  )
+                ) : (
+                  '—'
+                )}
+              </div>
+              <div>
+                <strong>{t('commission.policy.total')}:</strong>{' '}
+                {formatCurrencyValue(Number(commission.totalCommission))} {commission.policy.currencyCode}
+              </div>
+            </div>
+            {commission.transactions.length > 0 ? (
+              <div style={{ fontSize: 13 }}>
+                <div style={{ opacity: 0.7, marginBottom: 6 }}>{t('commission.transactions.title')}</div>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>
+                  {commission.transactions.map((tx) => (
+                    <li key={tx.id} style={{ marginBottom: 4 }}>
+                      {t(`commission.transactionType.${tx.transactionType}`) || tx.transactionType} —{' '}
+                      {formatCurrencyValue(Number(tx.commissionAmount))} {tx.currencyCode}{' '}
+                      <StatusBadge status={tx.status} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>{t('commission.policy.noTransactions')}</p>
+            )}
+          </Card>
+        ) : null}
 
         <Card>
           <h3 style={{ marginTop: 0 }}>{t('policies.documents')}</h3>

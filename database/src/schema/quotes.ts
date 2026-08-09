@@ -155,6 +155,10 @@ export const quotes = pgTable(
     currencyCode: text('currency_code').notNull(),
     status: quoteStatusEnum('status').notNull().default('DRAFT'),
     channel: quoteChannelEnum('channel').notNull().default('DIRECT'),
+    /** Phase 13 — producer attribution (snapshot also retained on convert/issue). */
+    producerId: uuid('producer_id'),
+    servicingProducerId: uuid('servicing_producer_id'),
+    distributionChannelCode: text('distribution_channel_code'),
     quoteDate: timestamp('quote_date', { withTimezone: true }).notNull().defaultNow(),
     effectiveDate: timestamp('effective_date', { withTimezone: true }),
     expiryDate: timestamp('expiry_date', { withTimezone: true }),

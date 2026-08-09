@@ -42,6 +42,7 @@ import { seedTenantQuotes } from './quote-seed';
 import { seedTenantReinsurance } from './reinsurance-seed';
 import { seedTenantClaims } from './claims-seed';
 import { seedTenantFinance } from './finance-seed';
+import { seedTenantDistribution } from './distribution-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -741,6 +742,14 @@ async function seed(): Promise<void> {
       tenantId: tenantB.tenant.id,
       userId: tenantB.adminId,
       currencyCode: 'VND',
+    });
+    await seedTenantDistribution(db, {
+      tenantId: tenantA.tenant.id,
+      userId: tenantA.adminId,
+    });
+    await seedTenantDistribution(db, {
+      tenantId: tenantB.tenant.id,
+      userId: tenantB.adminId,
     });
 
     console.log('[seed] Phase 12 development bootstrap complete');

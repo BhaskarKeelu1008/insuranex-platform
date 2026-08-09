@@ -30,6 +30,10 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Landmark,
+  Network,
+  Percent,
+  FileSpreadsheet,
+  Receipt,
 } from 'lucide-react';
 import { BrandLogo, Button } from '@insuranex/ui';
 
@@ -96,6 +100,22 @@ const NAV: NavGroup[] = [
       { to: '/finance/trial-balance', labelKey: 'finance.trialBalance.title', icon: Landmark, permission: 'FINANCE:REPORT_VIEW' },
       { to: '/finance/receivables', labelKey: 'finance.receivables.title', icon: ArrowDownLeft, permission: 'FINANCE:VIEW' },
       { to: '/finance/payables', labelKey: 'finance.payables.title', icon: ArrowUpRight, permission: 'FINANCE:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.distribution',
+    items: [
+      { to: '/distribution/channels', labelKey: 'distribution.channels.title', icon: Network, permission: 'DISTRIBUTION:VIEW' },
+      { to: '/distribution/producers', labelKey: 'distribution.producers.title', icon: Users, permission: 'DISTRIBUTION:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.commission',
+    items: [
+      { to: '/commission/rules', labelKey: 'commission.rules.title', icon: Percent, permission: 'COMMISSION:VIEW' },
+      { to: '/commission/transactions', labelKey: 'commission.transactions.title', icon: Receipt, permission: 'COMMISSION:VIEW' },
+      { to: '/commission/statements', labelKey: 'commission.statements.title', icon: FileSpreadsheet, permission: 'COMMISSION:REPORT_VIEW' },
+      { to: '/commission/payables', labelKey: 'commission.payables.title', icon: Wallet, permission: 'COMMISSION:VIEW' },
     ],
   },
   {

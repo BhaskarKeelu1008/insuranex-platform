@@ -8,17 +8,19 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 12 — Finance / Accounting / General Ledger** is implemented on top of Phases 0–11.
+**Phase 13 — Distribution / Producer / Commission** is implemented on top of Phases 0–12.
 
-- Tenant chart of accounts, accounting periods, versioned accounting rules
-- Financial event ingestion from policies, endorsements, claims, settlements, and reinsurance
-- `@insuranex/accounting-engine` — double-entry journals, posting, reversal, balance checks
-- GL balances, trial balance, account statements, receivables/payables foundations
-- Docs: [docs/30-finance-domain.md](./docs/30-finance-domain.md), [docs/31-accounting-engine.md](./docs/31-accounting-engine.md), [docs/32-general-ledger.md](./docs/32-general-ledger.md)
+- Distribution channels, producers, hierarchy, appointments, licenses, eligibility
+- `@insuranex/commission-engine` — rule matching, basis/tiers/splits, idempotent transactions
+- Commission statements, payables, finance event integration (`COMMISSION_*`)
+- Admin Studio UI: Distribution + Commission nav, policy commission summary
+- Docs: [docs/33-distribution-domain.md](./docs/33-distribution-domain.md), [docs/34-commission-engine.md](./docs/34-commission-engine.md), [docs/35-producer-lifecycle.md](./docs/35-producer-lifecycle.md)
+
+**Phase 12 — Finance / Accounting / General Ledger** is complete (docs 30–32).
 
 **Phase 11 — Claims Settlement + Payment Engine** is complete (docs 27–29).
 
-**Not started:** Bank integration / reconciliation.
+**Not started:** Renewal, Customer Portal, WhatsApp, bank commission payments, bank integration / reconciliation.
 
 ### Local security bootstrap (dev only)
 

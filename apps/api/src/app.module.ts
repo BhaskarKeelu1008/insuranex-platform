@@ -22,6 +22,8 @@ import { PoliciesModule } from './policies/policies.module';
 import { ReinsuranceModule } from './reinsurance/reinsurance.module';
 import { ClaimsModule } from './claims/claims.module';
 import { FinanceModule } from './finance/finance.module';
+import { DistributionModule } from './distribution/distribution.module';
+import { CommissionModule } from './commission/commission.module';
 
 @Module({
   imports: [
@@ -42,6 +44,8 @@ import { FinanceModule } from './finance/finance.module';
     ReinsuranceModule,
     ClaimsModule,
     FinanceModule,
+    DistributionModule,
+    CommissionModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

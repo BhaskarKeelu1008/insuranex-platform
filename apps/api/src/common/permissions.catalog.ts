@@ -142,6 +142,20 @@ export const PHASE12_PERMISSIONS = [
   { resource: 'FINANCE', action: 'REPORT_VIEW', description: 'View ledger, trial balance, and statements' },
 ] as const;
 
+export const PHASE13_PERMISSIONS = [
+  { resource: 'DISTRIBUTION', action: 'VIEW', description: 'View distribution channels and producers' },
+  { resource: 'DISTRIBUTION', action: 'CREATE', description: 'Create producers, appointments, and eligibility' },
+  { resource: 'DISTRIBUTION', action: 'EDIT', description: 'Edit producers and distribution configuration' },
+  { resource: 'DISTRIBUTION', action: 'APPROVE', description: 'Approve producers and appointments' },
+  { resource: 'COMMISSION', action: 'VIEW', description: 'View commission rules and transactions' },
+  { resource: 'COMMISSION', action: 'CREATE', description: 'Create commission rules' },
+  { resource: 'COMMISSION', action: 'EDIT', description: 'Edit commission configuration' },
+  { resource: 'COMMISSION', action: 'CALCULATE', description: 'Calculate commission transactions' },
+  { resource: 'COMMISSION', action: 'APPROVE', description: 'Approve commission payables' },
+  { resource: 'COMMISSION', action: 'REVERSE', description: 'Reverse commission transactions' },
+  { resource: 'COMMISSION', action: 'REPORT_VIEW', description: 'View commission statements and reports' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -154,6 +168,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE10_PERMISSIONS,
   ...PHASE11_PERMISSIONS,
   ...PHASE12_PERMISSIONS,
+  ...PHASE13_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

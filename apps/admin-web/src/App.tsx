@@ -50,6 +50,15 @@ import {
   ReceivablesPage,
   TrialBalancePage,
 } from './pages/finance/FinancePages';
+import {
+  ChannelsPage,
+  CommissionPayablesPage,
+  CommissionRulesPage,
+  CommissionStatementsPage,
+  CommissionTransactionsPage,
+  ProducerDetailPage,
+  ProducersListPage,
+} from './pages/distribution/DistributionPages';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -131,6 +140,13 @@ export function App() {
             <Route path="/finance/accounts/:id/statement" element={<AccountStatementPage />} />
             <Route path="/finance/receivables" element={<ReceivablesPage />} />
             <Route path="/finance/payables" element={<PayablesPage />} />
+            <Route path="/distribution/channels" element={<ChannelsPage />} />
+            <Route path="/distribution/producers" element={<ProducersListPage />} />
+            <Route path="/distribution/producers/:id" element={<ProducerDetailPage />} />
+            <Route path="/commission/rules" element={<CommissionRulesPage />} />
+            <Route path="/commission/transactions" element={<CommissionTransactionsPage />} />
+            <Route path="/commission/statements" element={<CommissionStatementsPage />} />
+            <Route path="/commission/payables" element={<CommissionPayablesPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

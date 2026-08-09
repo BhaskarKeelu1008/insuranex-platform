@@ -32,6 +32,7 @@ import { randomUUID } from 'node:crypto';
 
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
+import { CommissionService } from '../commission/commission.service';
 import { DATABASE } from '../database/database.tokens';
 import { FinanceService } from '../finance/finance.service';
 import { ReinsuranceService } from '../reinsurance/reinsurance.service';
@@ -50,6 +51,7 @@ export class PolicyTransactionsService {
     private readonly policiesService: PoliciesService,
     @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
     private readonly finance: FinanceService,
+    private readonly commission: CommissionService,
   ) {}
 
   async listTypes(policyId: string) {
@@ -630,6 +632,37 @@ export class PolicyTransactionsService {
       }
     } catch {
       // accounting posting is best-effort after endorsement execute
+    }
+
+    // Phase 13 — commission adjustment / clawback foundation
+    try {
+      const adjustment = impact.premiumAdjustment ?? '0';
+      if (type.transactionKind === 'CANCELLATION') {
+        await this.commission.calculateInternal({
+          tenantId,
+          userId,
+          dto: {
+            policyId,
+            sourceEvent: 'CANCELLATION',
+            transactionType: 'REVERSAL',
+            autoPostFinance: true,
+          },
+        });
+      } else if (Number(adjustment) !== 0) {
+        await this.commission.calculateInternal({
+          tenantId,
+          userId,
+          dto: {
+            policyId,
+            sourceEvent: 'ENDORSEMENT',
+            transactionType: 'ADJUSTMENT',
+            premiumAdjustment: adjustment,
+            autoPostFinance: true,
+          },
+        });
+      }
+    } catch {
+      // commission is best-effort after endorsement
     }
 
     await this.audit.write({

@@ -9,3 +9,4 @@ export * from './reinsurance';
 export * from './claims';
 export * from './settlements';
 export * from './finance';
+export * from './distribution';
