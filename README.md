@@ -8,14 +8,16 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 4.1 — Professional SaaS UI / Design System** is implemented on top of Phase 4.
+**Phase 5 — Insurance domain configuration** is implemented on top of Phases 0–4.1.
 
-- Token-driven `@insuranex/ui` design system + white-label theming
-- Redesigned Admin Studio shell, login, dashboard, and all major screens
-- Seed tenants: `dev` (en-US/USD) and `devb` (vi-VN/VND) with distinct themes
-- No insurance domain functionality yet (LOB/product/quote/policy, etc.)
+- LOB → Product → Sub-Class → Cover → Risk → Field assignment (configuration only)
+- Admin Studio **Insurance** navigation (generic — no LOB-specific pages)
+- Platform covers/risk types/templates + tenant products; Tenant A seeds **Commercial Drone Insurance**
+- Docs: [docs/14-insurance-domain-model.md](./docs/14-insurance-domain-model.md)
 
-Next: **Phase 5 — Insurance domain configuration** (start only when explicitly instructed).
+**Not started:** Quote / Policy / premium engine / Phase 6 transactions.
+
+Next: **Phase 6** — only when explicitly instructed.
 
 ### Local security bootstrap (dev only)
 

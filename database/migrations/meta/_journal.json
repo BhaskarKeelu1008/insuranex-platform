@@ -22,6 +22,13 @@
       "when": 1786210000000,
       "tag": "0002_phase4_experience",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1786220000000,
+      "tag": "0003_phase5_insurance",
+      "breakpoints": true
     }
   ]
 }

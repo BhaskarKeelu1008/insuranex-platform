@@ -37,10 +37,34 @@ export const PHASE4_PERMISSIONS = [
   { resource: 'FORM', action: 'PUBLISH', description: 'Publish form versions' },
 ] as const;
 
+export const PHASE5_PERMISSIONS = [
+  { resource: 'INSURANCE_LOB', action: 'VIEW', description: 'View insurance LOBs' },
+  { resource: 'INSURANCE_LOB', action: 'CREATE', description: 'Create insurance LOBs' },
+  { resource: 'INSURANCE_LOB', action: 'EDIT', description: 'Edit insurance LOBs' },
+  { resource: 'INSURANCE_PRODUCT', action: 'VIEW', description: 'View insurance products' },
+  { resource: 'INSURANCE_PRODUCT', action: 'CREATE', description: 'Create insurance products' },
+  { resource: 'INSURANCE_PRODUCT', action: 'EDIT', description: 'Edit insurance product structure' },
+  { resource: 'INSURANCE_PRODUCT', action: 'VALIDATE', description: 'Validate product configuration versions' },
+  { resource: 'INSURANCE_PRODUCT', action: 'SUBMIT', description: 'Submit product configuration to UAT' },
+  { resource: 'INSURANCE_PRODUCT', action: 'APPROVE', description: 'Approve product configuration' },
+  { resource: 'INSURANCE_PRODUCT', action: 'PUBLISH', description: 'Publish product configuration' },
+  { resource: 'INSURANCE_PRODUCT', action: 'RETIRE', description: 'Retire product configuration' },
+  { resource: 'INSURANCE_COVER', action: 'VIEW', description: 'View insurance covers' },
+  { resource: 'INSURANCE_COVER', action: 'CREATE', description: 'Create insurance covers' },
+  { resource: 'INSURANCE_COVER', action: 'EDIT', description: 'Edit insurance covers' },
+  { resource: 'INSURANCE_RISK', action: 'VIEW', description: 'View insurance risk types' },
+  { resource: 'INSURANCE_RISK', action: 'CREATE', description: 'Create insurance risk types' },
+  { resource: 'INSURANCE_RISK', action: 'EDIT', description: 'Edit insurance risk types' },
+  { resource: 'INSURANCE_TEMPLATE', action: 'VIEW', description: 'View product templates' },
+  { resource: 'INSURANCE_TEMPLATE', action: 'CREATE', description: 'Create product templates' },
+  { resource: 'INSURANCE_TEMPLATE', action: 'CLONE', description: 'Clone product from template' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
   ...PHASE4_PERMISSIONS,
+  ...PHASE5_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

@@ -17,6 +17,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@insuranex/config-engine": "workspace:*",
     "@insuranex/shared": "workspace:*"
   },
   "devDependencies": {
