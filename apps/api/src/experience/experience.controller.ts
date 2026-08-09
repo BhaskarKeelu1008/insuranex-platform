@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Patch, Post, Query, UsePipes } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UsePipes } from '@nestjs/common';
 import { z } from 'zod';
 
-import { RequirePermissions } from '../common/auth.decorators';
+import { Public, RequirePermissions } from '../common/auth.decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { ExperienceService } from './experience.service';
 
@@ -39,6 +39,12 @@ const setLocaleSchema = z.object({
 @Controller('experience')
 export class ExperienceController {
   constructor(private readonly experience: ExperienceService) {}
+
+  @Public()
+  @Get('branding/:tenantCode')
+  getPublicBranding(@Param('tenantCode') tenantCode: string) {
+    return this.experience.getPublicBranding(tenantCode);
+  }
 
   @Get()
   @RequirePermissions('EXPERIENCE:VIEW')

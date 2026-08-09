@@ -9,6 +9,7 @@ import path from 'node:path';
 import * as bcrypt from 'bcryptjs';
 import { checksumPayload } from '@insuranex/config-engine';
 import {
+  buildPlatformMessageRows,
   DEFAULT_CURRENCY_USD,
   DEFAULT_CURRENCY_VND,
   DEFAULT_THEME,
@@ -37,136 +38,8 @@ import { PLATFORM_PERMISSIONS } from '../common/permissions.catalog';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
-const PLATFORM_MESSAGES: Array<{ locale: string; key: string; value: string }> = [
-  { locale: 'en-US', key: 'common.save', value: 'Save' },
-  { locale: 'en-US', key: 'common.cancel', value: 'Cancel' },
-  { locale: 'en-US', key: 'common.submit', value: 'Submit' },
-  { locale: 'en-US', key: 'common.reset', value: 'Reset' },
-  { locale: 'en-US', key: 'nav.platform', value: 'Platform' },
-  { locale: 'en-US', key: 'nav.dashboard', value: 'Dashboard' },
-  { locale: 'en-US', key: 'nav.configuration', value: 'Configuration' },
-  { locale: 'en-US', key: 'nav.items', value: 'Items' },
-  { locale: 'en-US', key: 'nav.fields', value: 'Field Library' },
-  { locale: 'en-US', key: 'nav.forms', value: 'Forms' },
-  { locale: 'en-US', key: 'nav.experience', value: 'Experience' },
-  { locale: 'en-US', key: 'nav.security', value: 'Security' },
-  { locale: 'en-US', key: 'nav.users', value: 'Users' },
-  { locale: 'en-US', key: 'nav.roles', value: 'Roles' },
-  { locale: 'en-US', key: 'nav.permissions', value: 'Permissions' },
-  { locale: 'en-US', key: 'nav.logout', value: 'Logout' },
-  { locale: 'en-US', key: 'validation.required', value: '{field} is required' },
-  { locale: 'en-US', key: 'validation.invalid', value: 'Invalid value' },
-  { locale: 'en-US', key: 'validation.minLength', value: '{field} is too short' },
-  { locale: 'en-US', key: 'validation.maxLength', value: '{field} is too long' },
-  { locale: 'en-US', key: 'validation.invalidFormat', value: '{field} has an invalid format' },
-  { locale: 'en-US', key: 'validation.min', value: '{field} is below minimum' },
-  { locale: 'en-US', key: 'validation.max', value: '{field} exceeds maximum' },
-  { locale: 'en-US', key: 'resource.notFound', value: 'Resource not found' },
-  { locale: 'en-US', key: 'auth.unauthorized', value: 'Unauthorized' },
-  { locale: 'en-US', key: 'auth.forbidden', value: 'Forbidden' },
-  { locale: 'en-US', key: 'resource.duplicate', value: 'Resource already exists' },
-  { locale: 'en-US', key: 'config.invalidStatusTransition', value: 'Invalid status transition' },
-  { locale: 'en-US', key: 'config.immutable', value: 'Configuration is immutable' },
-  { locale: 'en-US', key: 'tenant.accessDenied', value: 'Tenant access denied' },
-  { locale: 'en-US', key: 'user.created', value: 'User created successfully' },
-  { locale: 'en-US', key: 'user.updated', value: 'User updated successfully' },
-  { locale: 'en-US', key: 'form.created', value: 'Form created successfully' },
-  { locale: 'en-US', key: 'form.updated', value: 'Form updated successfully' },
-  { locale: 'en-US', key: 'experience.updated', value: 'Experience updated successfully' },
-  { locale: 'en-US', key: 'field.example.customer.name.label', value: 'Customer Name' },
-  { locale: 'en-US', key: 'field.example.customer.email.label', value: 'Email' },
-  { locale: 'en-US', key: 'field.example.customer.dateOfBirth.label', value: 'Date of Birth' },
-  { locale: 'en-US', key: 'field.example.amount.label', value: 'Amount' },
-  { locale: 'en-US', key: 'field.example.customer.country.label', value: 'Country' },
-  { locale: 'en-US', key: 'form.example.customer.section.main', value: 'Customer details' },
-  { locale: 'en-US', key: 'form.example.customer.name', value: 'Example Customer Form' },
-
-  { locale: 'vi-VN', key: 'common.save', value: 'Lưu' },
-  { locale: 'vi-VN', key: 'common.cancel', value: 'Hủy' },
-  { locale: 'vi-VN', key: 'common.submit', value: 'Gửi' },
-  { locale: 'vi-VN', key: 'common.reset', value: 'Đặt lại' },
-  { locale: 'vi-VN', key: 'nav.platform', value: 'Nền tảng' },
-  { locale: 'vi-VN', key: 'nav.dashboard', value: 'Bảng điều khiển' },
-  { locale: 'vi-VN', key: 'nav.configuration', value: 'Cấu hình' },
-  { locale: 'vi-VN', key: 'nav.items', value: 'Mục' },
-  { locale: 'vi-VN', key: 'nav.fields', value: 'Thư viện trường' },
-  { locale: 'vi-VN', key: 'nav.forms', value: 'Biểu mẫu' },
-  { locale: 'vi-VN', key: 'nav.experience', value: 'Trải nghiệm' },
-  { locale: 'vi-VN', key: 'nav.security', value: 'Bảo mật' },
-  { locale: 'vi-VN', key: 'nav.users', value: 'Người dùng' },
-  { locale: 'vi-VN', key: 'nav.roles', value: 'Vai trò' },
-  { locale: 'vi-VN', key: 'nav.permissions', value: 'Quyền' },
-  { locale: 'vi-VN', key: 'nav.logout', value: 'Đăng xuất' },
-  { locale: 'vi-VN', key: 'validation.required', value: '{field} là bắt buộc' },
-  { locale: 'vi-VN', key: 'validation.invalid', value: 'Giá trị không hợp lệ' },
-  { locale: 'vi-VN', key: 'validation.minLength', value: '{field} quá ngắn' },
-  { locale: 'vi-VN', key: 'validation.maxLength', value: '{field} quá dài' },
-  { locale: 'vi-VN', key: 'validation.invalidFormat', value: '{field} không đúng định dạng' },
-  { locale: 'vi-VN', key: 'validation.min', value: '{field} nhỏ hơn giá trị tối thiểu' },
-  { locale: 'vi-VN', key: 'validation.max', value: '{field} vượt quá giá trị tối đa' },
-  { locale: 'vi-VN', key: 'resource.notFound', value: 'Không tìm thấy tài nguyên' },
-  { locale: 'vi-VN', key: 'auth.unauthorized', value: 'Chưa xác thực' },
-  { locale: 'vi-VN', key: 'auth.forbidden', value: 'Bị từ chối' },
-  { locale: 'vi-VN', key: 'resource.duplicate', value: 'Tài nguyên đã tồn tại' },
-  { locale: 'vi-VN', key: 'config.invalidStatusTransition', value: 'Chuyển trạng thái không hợp lệ' },
-  { locale: 'vi-VN', key: 'config.immutable', value: 'Cấu hình không thể thay đổi' },
-  { locale: 'vi-VN', key: 'tenant.accessDenied', value: 'Từ chối truy cập tenant' },
-  { locale: 'vi-VN', key: 'user.created', value: 'Đã tạo người dùng' },
-  { locale: 'vi-VN', key: 'user.updated', value: 'Đã cập nhật người dùng' },
-  { locale: 'vi-VN', key: 'form.created', value: 'Đã tạo biểu mẫu' },
-  { locale: 'vi-VN', key: 'form.updated', value: 'Đã cập nhật biểu mẫu' },
-  { locale: 'vi-VN', key: 'experience.updated', value: 'Đã cập nhật trải nghiệm' },
-  { locale: 'vi-VN', key: 'field.example.customer.name.label', value: 'Tên khách hàng' },
-  { locale: 'vi-VN', key: 'field.example.customer.email.label', value: 'Email' },
-  { locale: 'vi-VN', key: 'field.example.customer.dateOfBirth.label', value: 'Ngày sinh' },
-  { locale: 'vi-VN', key: 'field.example.amount.label', value: 'Số tiền' },
-  { locale: 'vi-VN', key: 'field.example.customer.country.label', value: 'Quốc gia' },
-  { locale: 'vi-VN', key: 'form.example.customer.section.main', value: 'Chi tiết khách hàng' },
-  { locale: 'vi-VN', key: 'form.example.customer.name', value: 'Biểu mẫu khách hàng ví dụ' },
-
-  { locale: 'zh-CN', key: 'common.save', value: '保存' },
-  { locale: 'zh-CN', key: 'common.cancel', value: '取消' },
-  { locale: 'zh-CN', key: 'common.submit', value: '提交' },
-  { locale: 'zh-CN', key: 'common.reset', value: '重置' },
-  { locale: 'zh-CN', key: 'nav.platform', value: '平台' },
-  { locale: 'zh-CN', key: 'nav.dashboard', value: '仪表盘' },
-  { locale: 'zh-CN', key: 'nav.configuration', value: '配置' },
-  { locale: 'zh-CN', key: 'nav.items', value: '项目' },
-  { locale: 'zh-CN', key: 'nav.fields', value: '字段库' },
-  { locale: 'zh-CN', key: 'nav.forms', value: '表单' },
-  { locale: 'zh-CN', key: 'nav.experience', value: '体验' },
-  { locale: 'zh-CN', key: 'nav.security', value: '安全' },
-  { locale: 'zh-CN', key: 'nav.users', value: '用户' },
-  { locale: 'zh-CN', key: 'nav.roles', value: '角色' },
-  { locale: 'zh-CN', key: 'nav.permissions', value: '权限' },
-  { locale: 'zh-CN', key: 'nav.logout', value: '退出' },
-  { locale: 'zh-CN', key: 'validation.required', value: '{field}为必填项' },
-  { locale: 'zh-CN', key: 'validation.invalid', value: '无效值' },
-  { locale: 'zh-CN', key: 'validation.minLength', value: '{field}过短' },
-  { locale: 'zh-CN', key: 'validation.maxLength', value: '{field}过长' },
-  { locale: 'zh-CN', key: 'validation.invalidFormat', value: '{field}格式无效' },
-  { locale: 'zh-CN', key: 'validation.min', value: '{field}低于最小值' },
-  { locale: 'zh-CN', key: 'validation.max', value: '{field}超过最大值' },
-  { locale: 'zh-CN', key: 'resource.notFound', value: '未找到资源' },
-  { locale: 'zh-CN', key: 'auth.unauthorized', value: '未授权' },
-  { locale: 'zh-CN', key: 'auth.forbidden', value: '禁止访问' },
-  { locale: 'zh-CN', key: 'resource.duplicate', value: '资源已存在' },
-  { locale: 'zh-CN', key: 'config.invalidStatusTransition', value: '无效的状态转换' },
-  { locale: 'zh-CN', key: 'config.immutable', value: '配置不可变' },
-  { locale: 'zh-CN', key: 'tenant.accessDenied', value: '租户访问被拒绝' },
-  { locale: 'zh-CN', key: 'user.created', value: '用户创建成功' },
-  { locale: 'zh-CN', key: 'user.updated', value: '用户更新成功' },
-  { locale: 'zh-CN', key: 'form.created', value: '表单创建成功' },
-  { locale: 'zh-CN', key: 'form.updated', value: '表单更新成功' },
-  { locale: 'zh-CN', key: 'experience.updated', value: '体验更新成功' },
-  { locale: 'zh-CN', key: 'field.example.customer.name.label', value: '客户姓名' },
-  { locale: 'zh-CN', key: 'field.example.customer.email.label', value: '电子邮件' },
-  { locale: 'zh-CN', key: 'field.example.customer.dateOfBirth.label', value: '出生日期' },
-  { locale: 'zh-CN', key: 'field.example.amount.label', value: '金额' },
-  { locale: 'zh-CN', key: 'field.example.customer.country.label', value: '国家' },
-  { locale: 'zh-CN', key: 'form.example.customer.section.main', value: '客户详情' },
-  { locale: 'zh-CN', key: 'form.example.customer.name', value: '示例客户表单' },
-];
+/** Platform translation catalog (en-US, vi-VN, zh-CN, hi-IN) — single source of truth. */
+const PLATFORM_MESSAGES = buildPlatformMessageRows();
 
 type Db = ReturnType<typeof createDb>;
 
@@ -209,6 +82,11 @@ async function ensurePlatformTranslations(db: Db) {
         key: row.key,
         value: row.value,
       });
+    } else if (existing[0].value !== row.value) {
+      await db
+        .update(translations)
+        .set({ value: row.value, updatedAt: new Date() })
+        .where(eq(translations.id, existing[0].id));
     }
   }
 }
@@ -320,6 +198,17 @@ async function seedTenant(
       theme: opts.theme,
       allowAcceptLanguage: false,
     });
+  } else {
+    await db
+      .update(tenantExperience)
+      .set({
+        defaultLocale: opts.defaultLocale,
+        timezone: opts.timezone,
+        currency: opts.currency,
+        theme: opts.theme,
+        updatedAt: new Date(),
+      })
+      .where(eq(tenantExperience.id, exp.id));
   }
 
   await db.delete(tenantLocales).where(eq(tenantLocales.tenantId, tenant.id));
@@ -444,6 +333,13 @@ async function ensureField(
 }
 
 async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string) {
+  const localeLabels = {
+    'en-US': true,
+    'vi-VN': true,
+    'zh-CN': true,
+    'hi-IN': true,
+  } as const;
+
   await ensureField(db, tenantId, userId, {
     code: 'example.customer.name',
     name: 'Customer Name',
@@ -454,6 +350,7 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       'en-US': 'Customer Name',
       'vi-VN': 'Tên khách hàng',
       'zh-CN': '客户姓名',
+      'hi-IN': 'ग्राहक का नाम',
     },
     validation: { required: true, maxLength: 100 },
   });
@@ -467,6 +364,7 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       'en-US': 'Email',
       'vi-VN': 'Email',
       'zh-CN': '电子邮件',
+      'hi-IN': 'ईमेल',
     },
     validation: { required: true, pattern: '^[^@]+@[^@]+\\.[^@]+$' },
   });
@@ -480,6 +378,7 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       'en-US': 'Date of Birth',
       'vi-VN': 'Ngày sinh',
       'zh-CN': '出生日期',
+      'hi-IN': 'जन्म तिथि',
     },
   });
   await ensureField(db, tenantId, userId, {
@@ -492,6 +391,7 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       'en-US': 'Amount',
       'vi-VN': 'Số tiền',
       'zh-CN': '金额',
+      'hi-IN': 'राशि',
     },
   });
   await ensureField(db, tenantId, userId, {
@@ -504,15 +404,147 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       'en-US': 'Country',
       'vi-VN': 'Quốc gia',
       'zh-CN': '国家',
+      'hi-IN': 'देश',
     },
     options: [
       { value: 'US', label: 'United States' },
       { value: 'VN', label: 'Vietnam' },
       { value: 'CN', label: 'China' },
+      { value: 'IN', label: 'India' },
+    ],
+  });
+  await ensureField(db, tenantId, userId, {
+    code: 'example.sumAssured',
+    name: 'Sum Assured',
+    label: 'Sum Assured',
+    technicalType: 'CURRENCY',
+    semanticType: 'MONEY_AMOUNT',
+    translations: {
+      'en-US': 'Sum Assured',
+      'vi-VN': 'Số tiền bảo hiểm',
+      'zh-CN': '保额',
+      'hi-IN': 'बीमा राशि',
+    },
+  });
+  await ensureField(db, tenantId, userId, {
+    code: 'example.premium',
+    name: 'Premium',
+    label: 'Premium',
+    technicalType: 'CURRENCY',
+    semanticType: 'MONEY_AMOUNT',
+    translations: {
+      'en-US': 'Premium',
+      'vi-VN': 'Phí bảo hiểm',
+      'zh-CN': '保费',
+      'hi-IN': 'प्रीमियम',
+    },
+  });
+  await ensureField(db, tenantId, userId, {
+    code: 'example.policyTerm',
+    name: 'Policy Term',
+    label: 'Policy Term',
+    technicalType: 'INTEGER',
+    semanticType: 'DURATION_YEARS',
+    translations: {
+      'en-US': 'Policy Term',
+      'vi-VN': 'Thời hạn hợp đồng',
+      'zh-CN': '保险期限',
+      'hi-IN': 'पॉलिसी अवधि',
+    },
+  });
+  await ensureField(db, tenantId, userId, {
+    code: 'example.effectiveDate',
+    name: 'Effective Date',
+    label: 'Effective Date',
+    technicalType: 'DATE',
+    semanticType: 'EFFECTIVE_DATE',
+    translations: {
+      'en-US': 'Effective Date',
+      'vi-VN': 'Ngày hiệu lực',
+      'zh-CN': '生效日期',
+      'hi-IN': 'प्रभावी तिथि',
+    },
+  });
+  await ensureField(db, tenantId, userId, {
+    code: 'example.status',
+    name: 'Status',
+    label: 'Status',
+    technicalType: 'SELECT',
+    semanticType: 'STATUS_CODE',
+    translations: {
+      'en-US': 'Status',
+      'vi-VN': 'Trạng thái',
+      'zh-CN': '状态',
+      'hi-IN': 'स्थिति',
+    },
+    options: [
+      { value: 'DRAFT', label: 'Draft' },
+      { value: 'ACTIVE', label: 'Active' },
+      { value: 'LAPSED', label: 'Lapsed' },
     ],
   });
 
-  const formCode = 'example.customer.form';
+  void localeLabels;
+
+  await seedFormIfMissing(db, tenantId, userId, {
+    code: 'example.customer.form',
+    name: 'Example Customer Form',
+    description: 'Phase 4 generic demonstration form',
+    schema: {
+      schemaVersion: 1,
+      sections: [
+        {
+          code: 'main',
+          labelKey: 'form.example.customer.section.main',
+          order: 1,
+          fields: [
+            { fieldCode: 'example.customer.name', order: 1, required: true },
+            { fieldCode: 'example.customer.email', order: 2, required: true },
+            { fieldCode: 'example.customer.dateOfBirth', order: 3 },
+            { fieldCode: 'example.amount', order: 4 },
+            { fieldCode: 'example.customer.country', order: 5 },
+          ],
+        },
+      ],
+    },
+  });
+
+  await seedFormIfMissing(db, tenantId, userId, {
+    code: 'example.policy.demo',
+    name: 'Policy Illustration Demo',
+    description: 'Localized field-label demonstration for Experience Engine',
+    schema: {
+      schemaVersion: 1,
+      sections: [
+        {
+          code: 'main',
+          labelKey: 'form.example.demo.section.main',
+          order: 1,
+          fields: [
+            { fieldCode: 'example.customer.name', order: 1, required: true },
+            { fieldCode: 'example.sumAssured', order: 2, required: true },
+            { fieldCode: 'example.premium', order: 3, required: true },
+            { fieldCode: 'example.policyTerm', order: 4 },
+            { fieldCode: 'example.effectiveDate', order: 5 },
+            { fieldCode: 'example.status', order: 6 },
+          ],
+        },
+      ],
+    },
+  });
+}
+
+async function seedFormIfMissing(
+  db: Db,
+  tenantId: string,
+  userId: string,
+  opts: {
+    code: string;
+    name: string;
+    description: string;
+    schema: Record<string, unknown>;
+  },
+) {
   const existingForm = await db
     .select()
     .from(configurationItems)
@@ -520,29 +552,11 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       and(
         eq(configurationItems.tenantId, tenantId),
         eq(configurationItems.componentType, 'FORM'),
-        eq(configurationItems.code, formCode),
+        eq(configurationItems.code, opts.code),
       ),
     )
     .limit(1);
   if (existingForm[0]) return;
-
-  const schema = {
-    schemaVersion: 1,
-    sections: [
-      {
-        code: 'main',
-        labelKey: 'form.example.customer.section.main',
-        order: 1,
-        fields: [
-          { fieldCode: 'example.customer.name', order: 1, required: true },
-          { fieldCode: 'example.customer.email', order: 2, required: true },
-          { fieldCode: 'example.customer.dateOfBirth', order: 3 },
-          { fieldCode: 'example.amount', order: 4 },
-          { fieldCode: 'example.customer.country', order: 5 },
-        ],
-      },
-    ],
-  };
 
   const [item] = await db
     .insert(configurationItems)
@@ -550,9 +564,9 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
       tenantId,
       scope: 'TENANT',
       componentType: 'FORM',
-      code: formCode,
-      name: 'Example Customer Form',
-      description: 'Phase 4 generic demonstration form',
+      code: opts.code,
+      name: opts.name,
+      description: opts.description,
       createdBy: userId,
       updatedBy: userId,
     })
@@ -564,21 +578,20 @@ async function seedExampleFieldsAndForm(db: Db, tenantId: string, userId: string
     configurationItemId: item.id,
     versionNumber: 1,
     status: 'PUBLISHED',
-    payload: schema,
-    checksum: checksumPayload(schema),
+    payload: opts.schema,
+    checksum: checksumPayload(opts.schema),
     createdBy: userId,
     publishedBy: userId,
     publishedAt: new Date(),
   });
 
-  // Mutable draft for Scenario D demos
   await db.insert(configurationVersions).values({
     tenantId,
     configurationItemId: item.id,
     versionNumber: 2,
     status: 'DRAFT',
-    payload: schema,
-    checksum: checksumPayload(schema),
+    payload: opts.schema,
+    checksum: checksumPayload(opts.schema),
     createdBy: userId,
   });
 }
@@ -612,8 +625,8 @@ async function seed(): Promise<void> {
       },
       shape: { borderRadius: 10 },
       branding: {
-        logoUrl: 'https://cdn.example.com/tenant-a-logo.svg',
-        faviconUrl: null,
+        logoUrl: '/branding/demo/tenant-a-logo.svg',
+        faviconUrl: '/branding/platform/favicon.svg',
         loginBackgroundUrl: null,
       },
     });
@@ -629,8 +642,8 @@ async function seed(): Promise<void> {
       },
       shape: { borderRadius: 14 },
       branding: {
-        logoUrl: 'https://cdn.example.com/tenant-b-logo.svg',
-        faviconUrl: null,
+        logoUrl: '/branding/demo/tenant-b-logo.svg',
+        faviconUrl: '/branding/platform/favicon.svg',
         loginBackgroundUrl: null,
       },
     });
@@ -642,7 +655,7 @@ async function seed(): Promise<void> {
       password: adminPassword,
       defaultLocale: 'en-US',
       timezone: 'America/New_York',
-      locales: ['en-US', 'vi-VN', 'zh-CN'],
+      locales: ['en-US', 'vi-VN', 'hi-IN'],
       currency: DEFAULT_CURRENCY_USD as unknown as Record<string, unknown>,
       theme: themeA as unknown as Record<string, unknown>,
     });
@@ -654,7 +667,7 @@ async function seed(): Promise<void> {
       password: adminPassword,
       defaultLocale: 'vi-VN',
       timezone: 'Asia/Ho_Chi_Minh',
-      locales: ['en-US', 'vi-VN', 'zh-CN'],
+      locales: ['en-US', 'vi-VN', 'zh-CN', 'hi-IN'],
       currency: DEFAULT_CURRENCY_VND as unknown as Record<string, unknown>,
       theme: themeB as unknown as Record<string, unknown>,
     });

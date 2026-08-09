@@ -57,6 +57,14 @@ function applyThemeVars(theme: ExperienceContext['theme']): void {
       document.head.appendChild(link);
     }
     link.href = theme.branding.faviconUrl;
+  } else {
+    let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'icon';
+      document.head.appendChild(link);
+    }
+    link.href = '/branding/platform/favicon.svg';
   }
 }
 

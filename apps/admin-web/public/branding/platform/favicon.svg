@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="InsuraNex">
+  <rect width="32" height="32" rx="7" fill="#0B3A5B"/>
+  <path fill="#FFFFFF" d="M16 5c4.2 2.6 7 6.1 7 10.6 0 5.2-3.2 8.9-7 11.4-3.8-2.5-7-6.2-7-11.4C9 11.1 11.8 7.6 16 5z"/>
+  <circle cx="16" cy="15.5" r="2.6" fill="#0EA5E9"/>
+</svg>

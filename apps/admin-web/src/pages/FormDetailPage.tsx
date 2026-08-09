@@ -56,9 +56,9 @@ export function FormDetailPage() {
       setRuntime(rt);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load form');
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
     }
-  }, [id, mode]);
+  }, [id, mode, t]);
 
   useEffect(() => {
     void load();
@@ -86,7 +86,7 @@ export function FormDetailPage() {
       method: 'PATCH',
       body: JSON.stringify({ schema }),
     });
-    toast.push(res.message || 'Draft updated.', 'success');
+    toast.push(res.message || t('forms.draftUpdated'), 'success');
     setSelectedPlacement(selectedField);
     await load();
   }
@@ -100,7 +100,7 @@ export function FormDetailPage() {
     if (!field) return;
     field.required = !field.required;
     await apiFetch(`/forms/${id}`, { method: 'PATCH', body: JSON.stringify({ schema }) });
-    toast.push('Field properties updated.', 'success');
+    toast.push(t('forms.propsUpdated'), 'success');
     await load();
   }
 
@@ -110,18 +110,18 @@ export function FormDetailPage() {
       method: 'POST',
       body: JSON.stringify({ toStatus }),
     });
-    toast.push(`Transitioned to ${toStatus}`, 'success');
+    toast.push(t('forms.transitioned', { status: toStatus }), 'success');
     await load();
   }
 
   async function createVersion() {
     await apiFetch(`/forms/${id}/versions`, { method: 'POST' });
-    toast.push('Draft version created', 'success');
+    toast.push(t('forms.versionCreated'), 'success');
     await load();
   }
 
   if (!detail || !runtime) {
-    return <div className="inx-secondary">{error ?? 'Loading form…'}</div>;
+    return <div className="inx-secondary">{error ?? t('common.loading')}</div>;
   }
 
   const canvasFields = draft?.payload.sections?.[0]?.fields ?? [];
@@ -131,15 +131,15 @@ export function FormDetailPage() {
     <div>
       <StudioPageHeader
         title={detail.name}
-        description={`${detail.code} · preview uses the shared runtime renderer`}
-        breadcrumbs={[{ label: 'Forms', to: '/forms' }, { label: detail.code }]}
+        description={`${detail.code} · ${t('forms.previewUsesRuntime')}`}
+        breadcrumbs={[{ label: t('forms.title'), to: '/forms' }, { label: detail.code }]}
         actions={
           <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
             <Button size="sm" variant={mode === 'published' ? 'primary' : 'secondary'} onClick={() => setMode('published')}>
-              Published
+              {t('common.published')}
             </Button>
             <Button size="sm" variant={mode === 'draft' ? 'primary' : 'secondary'} onClick={() => setMode('draft')}>
-              Draft
+              {t('common.draft')}
             </Button>
           </div>
         }
@@ -148,11 +148,11 @@ export function FormDetailPage() {
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
-        <Button size="sm" variant="secondary" onClick={() => void createVersion()}>Create version</Button>
-        <Button size="sm" variant="secondary" onClick={() => void transition('VALIDATED')}>Validate</Button>
-        <Button size="sm" variant="secondary" onClick={() => void transition('UAT')}>UAT</Button>
-        <Button size="sm" variant="secondary" onClick={() => void transition('APPROVED')}>Approve</Button>
-        <Button size="sm" onClick={() => void transition('PUBLISHED')}>Publish</Button>
+        <Button size="sm" variant="secondary" onClick={() => void createVersion()}>{t('forms.createVersion')}</Button>
+        <Button size="sm" variant="secondary" onClick={() => void transition('VALIDATED')}>{t('config.validate')}</Button>
+        <Button size="sm" variant="secondary" onClick={() => void transition('UAT')}>{t('config.submitUat')}</Button>
+        <Button size="sm" variant="secondary" onClick={() => void transition('APPROVED')}>{t('config.approve')}</Button>
+        <Button size="sm" onClick={() => void transition('PUBLISHED')}>{t('config.publish')}</Button>
       </div>
 
       <div
@@ -163,13 +163,13 @@ export function FormDetailPage() {
         }}
         className="inx-form-builder"
       >
-        <Card header={<h2 className="inx-card-title">Field library</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('forms.fieldLibrary')}</h2>}>
           <TextSelect
-            label="Add existing field"
+            label={t('forms.addExisting')}
             value={selectedField}
             onChange={(e) => setSelectedField(e.target.value)}
           >
-            <option value="">Select field…</option>
+            <option value="">{t('forms.selectFieldOption')}</option>
             {fields.map((f) => (
               <option key={f.id} value={f.code}>
                 {f.code}
@@ -178,7 +178,7 @@ export function FormDetailPage() {
           </TextSelect>
           <div style={{ marginTop: '0.75rem' }}>
             <Button block size="sm" onClick={() => void addField()} disabled={!selectedField}>
-              Add to draft
+              {t('forms.addToDraft')}
             </Button>
           </div>
           <ul style={{ marginTop: '1rem', paddingLeft: '1.1rem' }} className="inx-secondary">
@@ -188,10 +188,10 @@ export function FormDetailPage() {
           </ul>
         </Card>
 
-        <Card header={<h2 className="inx-card-title">Form canvas</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('forms.canvas')}</h2>}>
           <div style={{ marginBottom: '0.75rem' }}>
             {canvasFields.length === 0 ? (
-              <p className="inx-secondary">Add fields from the library to compose this form.</p>
+              <p className="inx-secondary">{t('forms.addFieldsHint')}</p>
             ) : (
               <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '0.4rem' }}>
                 {canvasFields.map((f) => (
@@ -214,7 +214,7 @@ export function FormDetailPage() {
           </div>
           <div style={{ borderTop: '1px solid var(--inx-color-border)', paddingTop: '1rem' }}>
             <div className="inx-caption" style={{ marginBottom: '0.65rem' }}>
-              Preview ({mode}) · v{runtime.version.versionNumber} · {runtime.version.status}
+              {t('experience.livePreview')} ({mode === 'published' ? t('common.published') : t('common.draft')}) · v{runtime.version.versionNumber} · {runtime.version.status}
             </div>
             <DynamicForm
               code={detail.code}
@@ -228,28 +228,28 @@ export function FormDetailPage() {
           </div>
         </Card>
 
-        <Card header={<h2 className="inx-card-title">Properties</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('forms.properties')}</h2>}>
           {selectedPlacement && selectedMeta ? (
             <div style={{ display: 'grid', gap: '0.75rem' }}>
               <div>
-                <div className="inx-label">Field</div>
+                <div className="inx-label">{t('fields.label')}</div>
                 <code>{selectedPlacement}</code>
               </div>
               <div>
-                <div className="inx-label">Required</div>
+                <div className="inx-label">{t('forms.required')}</div>
                 <StatusBadge status={selectedMeta.required ? 'ACTIVE' : 'INACTIVE'} />
               </div>
               <Button size="sm" variant="secondary" onClick={() => void toggleRequired()}>
-                Toggle required
+                {t('forms.toggleRequired')}
               </Button>
             </div>
           ) : (
-            <p className="inx-secondary">Select a field on the canvas to edit properties.</p>
+            <p className="inx-secondary">{t('forms.selectField')}</p>
           )}
         </Card>
       </div>
 
-      <Card header={<h2 className="inx-card-title">Versions</h2>} style={{ marginTop: '1rem' }}>
+      <Card header={<h2 className="inx-card-title">{t('config.versions')}</h2>} style={{ marginTop: '1rem' }}>
         <ul style={{ margin: 0, paddingLeft: '1.1rem' }} className="inx-secondary">
           {detail.versions.map((v) => (
             <li key={v.id}>

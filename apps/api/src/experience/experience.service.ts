@@ -20,6 +20,7 @@ import {
 import {
   tenantExperience,
   tenantLocales,
+  tenants,
   translations,
   users,
   type Database,
@@ -38,6 +39,47 @@ export class ExperienceService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
   ) {}
+
+  /**
+   * Pre-auth branding for login / white-label shell.
+   * Returns presentation-only theme + branding for a tenant code.
+   */
+  async getPublicBranding(tenantCode: string) {
+    const code = tenantCode.trim().toLowerCase();
+    const [tenant] = await this.db.select().from(tenants).where(eq(tenants.code, code)).limit(1);
+    if (!tenant || tenant.status !== 'ACTIVE') {
+      return {
+        found: false as const,
+        tenantCode: code,
+        name: null,
+        defaultLocale: 'en-US',
+        theme: DEFAULT_THEME,
+      };
+    }
+
+    const [exp] = await this.db
+      .select()
+      .from(tenantExperience)
+      .where(eq(tenantExperience.tenantId, tenant.id))
+      .limit(1);
+
+    let theme = DEFAULT_THEME;
+    if (exp?.theme && Object.keys(exp.theme).length) {
+      try {
+        theme = validateTheme(exp.theme);
+      } catch {
+        theme = DEFAULT_THEME;
+      }
+    }
+
+    return {
+      found: true as const,
+      tenantCode: tenant.code,
+      name: tenant.name,
+      defaultLocale: exp?.defaultLocale ?? 'en-US',
+      theme,
+    };
+  }
 
   async getExperience(): Promise<{
     context: ExperienceContext;

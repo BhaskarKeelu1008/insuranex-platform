@@ -3,6 +3,7 @@ import { Alert, Card, DataTable, EmptyState, TextInput } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
 import { StudioPageHeader } from '../components/StudioPageHeader';
+import { useExperience } from '../experience/ExperienceContext';
 
 type PermissionRow = {
   id: string;
@@ -12,6 +13,7 @@ type PermissionRow = {
 };
 
 export function PermissionsPage() {
+  const { t } = useExperience();
   const [items, setItems] = useState<PermissionRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -20,9 +22,9 @@ export function PermissionsPage() {
   useEffect(() => {
     void apiFetch<{ items: PermissionRow[] }>('/permissions')
       .then((result) => setItems(result.items))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : 'Failed to load'))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : t('error.loadFailed')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -38,16 +40,16 @@ export function PermissionsPage() {
   return (
     <div>
       <StudioPageHeader
-        title="Permissions"
-        description="Platform permission catalog (read-only)"
-        breadcrumbs={[{ label: 'Security' }, { label: 'Permissions' }]}
+        title={t('permissions.title')}
+        description={t('permissions.description')}
+        breadcrumbs={[{ label: t('nav.security') }, { label: t('permissions.title') }]}
       />
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       <Card>
         <TextInput
-          label="Search"
-          placeholder="Filter by resource, action, or description"
+          label={t('common.search')}
+          placeholder={t('permissions.search')}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -57,19 +59,19 @@ export function PermissionsPage() {
         <DataTable
           loading={loading}
           rows={filtered}
-          empty={<EmptyState title="No permissions match" description="Try a different search term." />}
+          empty={<EmptyState title={t('permissions.emptyTitle')} description={t('permissions.emptyDescription')} />}
           columns={[
             {
               key: 'code',
-              header: 'Code',
+              header: t('common.code'),
               render: (p) => (
                 <code>
                   {p.resource}:{p.action}
                 </code>
               ),
             },
-            { key: 'resource', header: 'Resource', render: (p) => p.resource },
-            { key: 'description', header: 'Description', render: (p) => p.description },
+            { key: 'resource', header: t('permissions.resource'), render: (p) => p.resource },
+            { key: 'description', header: t('common.description'), render: (p) => p.description },
           ]}
         />
       </div>

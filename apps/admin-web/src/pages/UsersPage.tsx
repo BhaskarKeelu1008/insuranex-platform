@@ -4,6 +4,7 @@ import { Alert, Button, Card, ConfirmDialog, DataTable, EmptyState, StatusBadge,
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StudioPageHeader } from '../components/StudioPageHeader';
+import { useExperience } from '../experience/ExperienceContext';
 
 type UserRow = {
   id: string;
@@ -15,6 +16,7 @@ type UserRow = {
 
 export function UsersPage() {
   const { hasPermission } = useAuth();
+  const { t } = useExperience();
   const toast = useToast();
   const [items, setItems] = useState<UserRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -33,7 +35,7 @@ export function UsersPage() {
       setItems(result.items);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load users');
+      setError(err instanceof Error ? err.message : t('users.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -55,10 +57,10 @@ export function UsersPage() {
       setPassword('');
       setFirstName('');
       setLastName('');
-      toast.push('User created successfully.', 'success');
+      toast.push(t('users.created'), 'success');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create failed');
+      setError(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setCreating(false);
     }
@@ -71,7 +73,7 @@ export function UsersPage() {
         ? `/users/${confirm.id}/suspend`
         : `/users/${confirm.id}/activate`;
     await apiFetch(path, { method: 'POST' });
-    toast.push(confirm.action === 'suspend' ? 'User suspended.' : 'User activated.', 'success');
+    toast.push(confirm.action === 'suspend' ? t('users.suspended') : t('users.activated'), 'success');
     setConfirm(null);
     await load();
   }
@@ -79,25 +81,25 @@ export function UsersPage() {
   return (
     <div>
       <StudioPageHeader
-        title="Users"
-        description="Tenant-scoped identity administration"
+        title={t('users.title')}
+        description={t('users.description')}
         breadcrumbs={[
-          { label: 'Security', to: '/security/users' },
-          { label: 'Users' },
+          { label: t('nav.security'), to: '/security/users' },
+          { label: t('users.title') },
         ]}
       />
 
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       {hasPermission('USER:CREATE') ? (
-        <Card header={<h2 className="inx-card-title">Create user</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('users.create')}</h2>}>
           <form onSubmit={(e) => void onCreate(e)} style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-            <TextInput label="First name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-            <TextInput label="Last name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-            <TextInput label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-            <TextInput label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <TextInput label={t('users.firstName')} value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+            <TextInput label={t('users.lastName')} value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+            <TextInput label={t('common.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <TextInput label={t('common.password')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             <div style={{ gridColumn: '1 / -1' }}>
-              <Button type="submit" loading={creating}>Create user</Button>
+              <Button type="submit" loading={creating}>{t('users.create')}</Button>
             </div>
           </form>
         </Card>
@@ -109,31 +111,31 @@ export function UsersPage() {
           rows={items}
           empty={
             <EmptyState
-              title="No users yet"
-              description="Invite your first administrator or operator for this tenant."
+              title={t('users.emptyTitle')}
+              description={t('users.emptyDescription')}
             />
           }
           columns={[
             {
               key: 'name',
-              header: 'Name',
+              header: t('common.name'),
               render: (u) => `${u.firstName} ${u.lastName}`,
             },
-            { key: 'email', header: 'Email', render: (u) => u.email },
-            { key: 'status', header: 'Status', render: (u) => <StatusBadge status={u.status} /> },
+            { key: 'email', header: t('common.email'), render: (u) => u.email },
+            { key: 'status', header: t('common.status'), render: (u) => <StatusBadge status={u.status} /> },
             {
               key: 'actions',
-              header: 'Actions',
+              header: t('common.actions'),
               render: (u) => (
                 <div style={{ display: 'flex', gap: '0.35rem' }}>
                   {hasPermission('USER:DELETE') && u.status === 'ACTIVE' ? (
                     <Button size="sm" variant="danger" onClick={() => setConfirm({ id: u.id, action: 'suspend' })}>
-                      Suspend
+                      {t('users.suspend')}
                     </Button>
                   ) : null}
                   {hasPermission('USER:EDIT') && u.status === 'SUSPENDED' ? (
                     <Button size="sm" variant="secondary" onClick={() => setConfirm({ id: u.id, action: 'activate' })}>
-                      Activate
+                      {t('users.activate')}
                     </Button>
                   ) : null}
                 </div>
@@ -145,9 +147,9 @@ export function UsersPage() {
 
       <ConfirmDialog
         open={Boolean(confirm)}
-        title={confirm?.action === 'suspend' ? 'Suspend user?' : 'Activate user?'}
-        description="This updates user status within the current tenant only."
-        confirmLabel={confirm?.action === 'suspend' ? 'Suspend' : 'Activate'}
+        title={confirm?.action === 'suspend' ? t('users.suspendConfirmTitle') : t('users.activateConfirmTitle')}
+        description={t('users.confirmBody')}
+        confirmLabel={confirm?.action === 'suspend' ? t('users.suspend') : t('users.activate')}
         tone={confirm?.action === 'suspend' ? 'danger' : 'primary'}
         onClose={() => setConfirm(null)}
         onConfirm={() => void runConfirm()}

@@ -4,6 +4,7 @@ import { Alert, Button, Card, DataTable, EmptyState, TextInput, TextSelect, useT
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StudioPageHeader } from '../components/StudioPageHeader';
+import { useExperience } from '../experience/ExperienceContext';
 
 type FieldRow = {
   id: string;
@@ -17,6 +18,7 @@ type FieldRow = {
 
 export function FieldLibraryPage() {
   const { hasPermission } = useAuth();
+  const { t } = useExperience();
   const toast = useToast();
   const [items, setItems] = useState<FieldRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -35,11 +37,11 @@ export function FieldLibraryPage() {
       setItems(result.items);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load fields');
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -59,10 +61,10 @@ export function FieldLibraryPage() {
           libraryTier: 'TENANT',
         }),
       });
-      toast.push('Field created.', 'success');
+      toast.push(t('fields.created'), 'success');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Create failed');
+      setError(err instanceof Error ? err.message : t('common.error'));
     }
   }
 
@@ -79,23 +81,23 @@ export function FieldLibraryPage() {
   return (
     <div>
       <StudioPageHeader
-        title="Field Library"
-        description="Reusable field definitions — technical type vs semantic type"
-        breadcrumbs={[{ label: 'Configuration', to: '/configuration/items' }, { label: 'Field Library' }]}
+        title={t('fields.title')}
+        description={t('fields.description')}
+        breadcrumbs={[{ label: t('nav.configuration'), to: '/configuration/items' }, { label: t('fields.title') }]}
       />
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       <Card>
-        <TextInput label="Search" placeholder="Code, label, or semantic type" value={q} onChange={(e) => setQ(e.target.value)} />
+        <TextInput label={t('common.search')} placeholder={t('fields.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       </Card>
 
       {hasPermission('FIELD:CREATE') ? (
-        <Card header={<h2 className="inx-card-title">Create field</h2>} style={{ marginTop: '1rem' }}>
+        <Card header={<h2 className="inx-card-title">{t('fields.create')}</h2>} style={{ marginTop: '1rem' }}>
           <form onSubmit={(e) => void onCreate(e)} style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-            <TextInput label="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-            <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
-            <TextInput label="Label" value={label} onChange={(e) => setLabel(e.target.value)} required />
-            <TextSelect label="Technical type" value={technicalType} onChange={(e) => setTechnicalType(e.target.value)}>
+            <TextInput label={t('common.code')} value={code} onChange={(e) => setCode(e.target.value)} required />
+            <TextInput label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} required />
+            <TextInput label={t('fields.label')} value={label} onChange={(e) => setLabel(e.target.value)} required />
+            <TextSelect label={t('fields.technicalType')} value={technicalType} onChange={(e) => setTechnicalType(e.target.value)}>
               <option value="TEXT">TEXT</option>
               <option value="TEXTAREA">TEXTAREA</option>
               <option value="NUMBER">NUMBER</option>
@@ -105,13 +107,13 @@ export function FieldLibraryPage() {
               <option value="SELECT">SELECT</option>
             </TextSelect>
             <TextInput
-              label="Semantic type"
+              label={t('fields.semanticType')}
               value={semanticType}
               onChange={(e) => setSemanticType(e.target.value.toUpperCase())}
               required
             />
             <div style={{ alignSelf: 'end' }}>
-              <Button type="submit">Create field</Button>
+              <Button type="submit">{t('fields.create')}</Button>
             </div>
           </form>
         </Card>
@@ -121,13 +123,13 @@ export function FieldLibraryPage() {
         <DataTable
           loading={loading}
           rows={filtered}
-          empty={<EmptyState title="No fields yet" description="Create reusable fields for dynamic forms." />}
+          empty={<EmptyState title={t('fields.emptyTitle')} description={t('fields.emptyDescription')} />}
           columns={[
-            { key: 'code', header: 'Code', render: (f) => <code>{f.code}</code> },
-            { key: 'label', header: 'Label', render: (f) => f.label },
-            { key: 'technical', header: 'Technical', render: (f) => f.technicalType },
-            { key: 'semantic', header: 'Semantic', render: (f) => f.semanticType },
-            { key: 'tier', header: 'Tier', render: (f) => f.libraryTier },
+            { key: 'code', header: t('common.code'), render: (f) => <code>{f.code}</code> },
+            { key: 'label', header: t('fields.label'), render: (f) => f.label },
+            { key: 'technical', header: t('fields.technicalType'), render: (f) => f.technicalType },
+            { key: 'semantic', header: t('fields.semanticType'), render: (f) => f.semanticType },
+            { key: 'tier', header: t('fields.tier'), render: (f) => f.libraryTier },
           ]}
         />
       </div>

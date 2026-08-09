@@ -4,6 +4,7 @@ import { Alert, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, use
 import { apiFetch } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { StudioPageHeader } from '../components/StudioPageHeader';
+import { useExperience } from '../experience/ExperienceContext';
 
 type RoleRow = {
   id: string;
@@ -22,6 +23,7 @@ type PermissionRow = {
 
 export function RolesPage() {
   const { hasPermission } = useAuth();
+  const { t } = useExperience();
   const toast = useToast();
   const [items, setItems] = useState<RoleRow[]>([]);
   const [permissions, setPermissions] = useState<PermissionRow[]>([]);
@@ -43,11 +45,11 @@ export function RolesPage() {
       }
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load roles');
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [hasPermission]);
+  }, [hasPermission, t]);
 
   useEffect(() => {
     void load();
@@ -58,7 +60,7 @@ export function RolesPage() {
     await apiFetch('/roles', { method: 'POST', body: JSON.stringify({ code, name }) });
     setCode('');
     setName('');
-    toast.push('Role created.', 'success');
+    toast.push(t('roles.created'), 'success');
     await load();
   }
 
@@ -74,7 +76,7 @@ export function RolesPage() {
       method: 'PUT',
       body: JSON.stringify({ permissionIds: selectedPermissionIds }),
     });
-    toast.push('Permissions updated.', 'success');
+    toast.push(t('roles.permissionsUpdated'), 'success');
   }
 
   const grouped = useMemo(() => {
@@ -90,19 +92,19 @@ export function RolesPage() {
   return (
     <div>
       <StudioPageHeader
-        title="Roles"
-        description="Define roles and assign permissions within the tenant"
-        breadcrumbs={[{ label: 'Security' }, { label: 'Roles' }]}
+        title={t('roles.title')}
+        description={t('roles.description')}
+        breadcrumbs={[{ label: t('nav.security') }, { label: t('roles.title') }]}
       />
       {error ? <div style={{ marginBottom: '1rem' }}><Alert tone="error">{error}</Alert></div> : null}
 
       {hasPermission('ROLE:CREATE') ? (
-        <Card header={<h2 className="inx-card-title">Create role</h2>}>
+        <Card header={<h2 className="inx-card-title">{t('roles.create')}</h2>}>
           <form onSubmit={(e) => void onCreate(e)} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-            <TextInput label="Code" value={code} onChange={(e) => setCode(e.target.value)} required />
-            <TextInput label="Name" value={name} onChange={(e) => setName(e.target.value)} required />
+            <TextInput label={t('common.code')} value={code} onChange={(e) => setCode(e.target.value)} required />
+            <TextInput label={t('common.name')} value={name} onChange={(e) => setName(e.target.value)} required />
             <div style={{ alignSelf: 'end' }}>
-              <Button type="submit">Create</Button>
+              <Button type="submit">{t('common.create')}</Button>
             </div>
           </form>
         </Card>
@@ -112,18 +114,18 @@ export function RolesPage() {
         <DataTable
           loading={loading}
           rows={items}
-          empty={<EmptyState title="No roles" description="Create a role to begin assigning permissions." />}
+          empty={<EmptyState title={t('roles.emptyTitle')} description={t('roles.emptyDescription')} />}
           columns={[
-            { key: 'code', header: 'Code', render: (r) => <code>{r.code}</code> },
-            { key: 'name', header: 'Name', render: (r) => r.name },
-            { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+            { key: 'code', header: t('common.code'), render: (r) => <code>{r.code}</code> },
+            { key: 'name', header: t('common.name'), render: (r) => r.name },
+            { key: 'status', header: t('common.status'), render: (r) => <StatusBadge status={r.status} /> },
             {
               key: 'actions',
-              header: 'Actions',
+              header: t('common.actions'),
               render: (r) =>
                 hasPermission('ROLE:EDIT') ? (
                   <Button size="sm" variant="secondary" onClick={() => void openRole(r.id)}>
-                    Permissions
+                    {t('roles.permissions')}
                   </Button>
                 ) : null,
             },
@@ -132,7 +134,7 @@ export function RolesPage() {
       </div>
 
       {selectedRoleId ? (
-        <Card header={<h2 className="inx-card-title">Role permissions</h2>} style={{ marginTop: '1.25rem' }}>
+        <Card header={<h2 className="inx-card-title">{t('roles.rolePermissions')}</h2>} style={{ marginTop: '1.25rem' }}>
           <div style={{ display: 'grid', gap: '1rem' }}>
             {grouped.map(([resource, perms]) => (
               <div key={resource}>
@@ -162,8 +164,8 @@ export function RolesPage() {
             ))}
           </div>
           <div className="inx-sticky-actions">
-            <Button variant="secondary" onClick={() => setSelectedRoleId(null)}>Cancel</Button>
-            <Button onClick={() => void savePermissions()}>Save permissions</Button>
+            <Button variant="secondary" onClick={() => setSelectedRoleId(null)}>{t('common.cancel')}</Button>
+            <Button onClick={() => void savePermissions()}>{t('roles.savePermissions')}</Button>
           </div>
         </Card>
       ) : null}
