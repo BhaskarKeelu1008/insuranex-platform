@@ -19,6 +19,7 @@
     "@insuranex/product-engine": "workspace:*",
     "@insuranex/quote-engine": "workspace:*",
     "@insuranex/policy-engine": "workspace:*",
+    "@insuranex/policy-transaction-engine": "workspace:*",
     "@insuranex/document-engine": "workspace:*",
     "@insuranex/rating-engine": "workspace:*",
     "@insuranex/rule-engine": "workspace:*",
