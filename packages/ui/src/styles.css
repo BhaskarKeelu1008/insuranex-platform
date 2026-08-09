@@ -652,9 +652,9 @@ textarea {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(900px 500px at 12% -10%, color-mix(in srgb, var(--inx-color-accent) 28%, transparent), transparent 60%),
-    radial-gradient(800px 480px at 100% 0%, color-mix(in srgb, var(--inx-color-primary) 22%, transparent), transparent 55%),
-    linear-gradient(160deg, var(--inx-color-background), color-mix(in srgb, var(--inx-color-primary) 8%, var(--inx-color-background)));
+    radial-gradient(900px 500px at 12% -10%, color-mix(in srgb, var(--inx-color-accent) 16%, transparent), transparent 60%),
+    radial-gradient(800px 480px at 100% 0%, color-mix(in srgb, var(--inx-color-primary) 10%, transparent), transparent 55%),
+    linear-gradient(160deg, var(--inx-color-background), color-mix(in srgb, var(--inx-color-primary) 5%, var(--inx-color-background)));
   background-size: cover;
   background-position: center;
 }

@@ -107,13 +107,11 @@ export function LoginPage() {
         style={
           loginBg
             ? {
-                backgroundImage: `linear-gradient(120deg, color-mix(in srgb, ${theme.colors.primary} 72%, transparent), color-mix(in srgb, ${theme.colors.secondary} 55%, transparent)), url(${loginBg})`,
+                backgroundImage: `linear-gradient(120deg, color-mix(in srgb, ${theme.colors.background} 78%, transparent), color-mix(in srgb, ${theme.colors.background} 55%, transparent)), url(${loginBg})`,
                 backgroundSize: 'cover',
                 backgroundPosition: 'center',
               }
-            : {
-                background: `linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.secondary} 55%, ${theme.colors.accent} 100%)`,
-              }
+            : undefined
         }
       />
       <div className="inx-login__panel">

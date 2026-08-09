@@ -1,7 +1,7 @@
 /**
- * Development-only bootstrap seed (Phase 2–4).
+ * Development-only bootstrap seed (Phase 2–5).
  * Creates Tenant A / Tenant B with distinct experience themes, translations,
- * example fields, and Example Customer Form.
+ * example fields, GI LOB/products, and Example Customer Form.
  * NEVER use default credentials in production.
  */
 import { config as loadEnv } from 'dotenv';
@@ -35,6 +35,7 @@ import {
 import { and, eq, isNull } from 'drizzle-orm';
 
 import { PLATFORM_PERMISSIONS } from '../common/permissions.catalog';
+import { seedPlatformInsuranceCatalog, seedTenantInsurance } from './insurance-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -221,7 +222,7 @@ async function seedTenant(
   );
 
   await seedExampleFieldsAndForm(db, tenant.id, admin.id);
-  return tenant;
+  return { tenant, adminId: admin.id };
 }
 
 async function ensureField(
@@ -613,6 +614,7 @@ async function seed(): Promise<void> {
   try {
     const allPerms = await ensurePermissions(db);
     await ensurePlatformTranslations(db);
+    const platformInsurance = await seedPlatformInsuranceCatalog(db);
 
     const themeA = validateTheme({
       ...DEFAULT_THEME,
@@ -648,7 +650,7 @@ async function seed(): Promise<void> {
       },
     });
 
-    await seedTenant(db, allPerms, {
+    const tenantA = await seedTenant(db, allPerms, {
       code: process.env.SEED_TENANT_CODE ?? 'dev',
       name: process.env.SEED_TENANT_NAME ?? 'Tenant A (USD / en-US)',
       email: (process.env.SEED_ADMIN_EMAIL ?? 'admin@insuranex.local').toLowerCase(),
@@ -660,7 +662,7 @@ async function seed(): Promise<void> {
       theme: themeA as unknown as Record<string, unknown>,
     });
 
-    await seedTenant(db, allPerms, {
+    const tenantB = await seedTenant(db, allPerms, {
       code: process.env.SEED_TENANT_B_CODE ?? 'devb',
       name: process.env.SEED_TENANT_B_NAME ?? 'Tenant B (VND / vi-VN)',
       email: (process.env.SEED_ADMIN_B_EMAIL ?? 'admin@tenant-b.local').toLowerCase(),
@@ -672,8 +674,32 @@ async function seed(): Promise<void> {
       theme: themeB as unknown as Record<string, unknown>,
     });
 
-    console.log('[seed] Phase 4 development bootstrap complete');
-    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local`);
+    await seedTenantInsurance(
+      db,
+      {
+        tenantId: tenantA.tenant.id,
+        userId: tenantA.adminId,
+        currencies: ['USD', 'INR'],
+        locales: ['en-US', 'vi-VN', 'hi-IN'],
+        includeDrone: true,
+      },
+      platformInsurance,
+    );
+
+    await seedTenantInsurance(
+      db,
+      {
+        tenantId: tenantB.tenant.id,
+        userId: tenantB.adminId,
+        currencies: ['VND', 'USD', 'CNY'],
+        locales: ['en-US', 'vi-VN', 'zh-CN', 'hi-IN'],
+        includeDrone: false,
+      },
+      platformInsurance,
+    );
+
+    console.log('[seed] Phase 5 development bootstrap complete');
+    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
   } finally {
     await pool.end();

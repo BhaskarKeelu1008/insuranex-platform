@@ -11,6 +11,13 @@ import { ExperiencePage } from './pages/ExperiencePage';
 import { FieldLibraryPage } from './pages/FieldLibraryPage';
 import { FormDetailPage } from './pages/FormDetailPage';
 import { FormsListPage } from './pages/FormsListPage';
+import { CoversPage } from './pages/insurance/CoversPage';
+import { LobsPage } from './pages/insurance/LobsPage';
+import { ProductBuilderPage } from './pages/insurance/ProductBuilderPage';
+import { ProductDetailPage } from './pages/insurance/ProductDetailPage';
+import { ProductsListPage } from './pages/insurance/ProductsListPage';
+import { RisksPage } from './pages/insurance/RisksPage';
+import { TemplatesPage } from './pages/insurance/TemplatesPage';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -53,6 +60,13 @@ export function App() {
             <Route path="/configuration/fields" element={<FieldLibraryPage />} />
             <Route path="/forms" element={<FormsListPage />} />
             <Route path="/forms/:id" element={<FormDetailPage />} />
+            <Route path="/insurance/lobs" element={<LobsPage />} />
+            <Route path="/insurance/products" element={<ProductsListPage />} />
+            <Route path="/insurance/products/new" element={<ProductBuilderPage />} />
+            <Route path="/insurance/products/:id" element={<ProductDetailPage />} />
+            <Route path="/insurance/covers" element={<CoversPage />} />
+            <Route path="/insurance/risks" element={<RisksPage />} />
+            <Route path="/insurance/templates" element={<TemplatesPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

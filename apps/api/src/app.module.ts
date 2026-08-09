@@ -16,6 +16,7 @@ import { UsersModule } from './users/users.module';
 import { ConfigurationModule } from './configuration/configuration.module';
 import { ExperienceModule } from './experience/experience.module';
 import { FormsModule } from './forms/forms.module';
+import { InsuranceModule } from './insurance/insurance.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { FormsModule } from './forms/forms.module';
     ConfigurationModule,
     ExperienceModule,
     FormsModule,
+    InsuranceModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

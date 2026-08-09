@@ -123,6 +123,9 @@ importers:
       '@insuranex/form-engine':
         specifier: workspace:*
         version: link:../../packages/form-engine
+      '@insuranex/product-engine':
+        specifier: workspace:*
+        version: link:../../packages/product-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -486,6 +489,9 @@ importers:
 
   packages/product-engine:
     dependencies:
+      '@insuranex/config-engine':
+        specifier: workspace:*
+        version: link:../config-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared

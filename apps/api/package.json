@@ -16,6 +16,7 @@
     "@insuranex/database": "workspace:*",
     "@insuranex/experience-engine": "workspace:*",
     "@insuranex/form-engine": "workspace:*",
+    "@insuranex/product-engine": "workspace:*",
     "@insuranex/shared": "workspace:*",
     "@nestjs/common": "^11.1.5",
     "@nestjs/core": "^11.1.5",

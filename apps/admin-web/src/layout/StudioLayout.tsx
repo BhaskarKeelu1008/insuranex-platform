@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
+  AlertTriangle,
   Bell,
   Boxes,
   ClipboardList,
+  Copy,
   FormInput,
   Globe2,
   KeyRound,
   LayoutDashboard,
   Menu,
+  Package,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
+  ShieldCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -44,6 +48,16 @@ const NAV: NavGroup[] = [
       { to: '/configuration/items', labelKey: 'nav.items', icon: Boxes, permission: 'CONFIGURATION:VIEW' },
       { to: '/configuration/fields', labelKey: 'nav.fields', icon: ClipboardList, permission: 'FIELD:VIEW' },
       { to: '/forms', labelKey: 'nav.forms', icon: FormInput, permission: 'FORM:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.insurance',
+    items: [
+      { to: '/insurance/lobs', labelKey: 'nav.lobs', icon: Shield, permission: 'INSURANCE_LOB:VIEW' },
+      { to: '/insurance/products', labelKey: 'nav.products', icon: Package, permission: 'INSURANCE_PRODUCT:VIEW' },
+      { to: '/insurance/covers', labelKey: 'nav.covers', icon: ShieldCheck, permission: 'INSURANCE_COVER:VIEW' },
+      { to: '/insurance/risks', labelKey: 'nav.risks', icon: AlertTriangle, permission: 'INSURANCE_RISK:VIEW' },
+      { to: '/insurance/templates', labelKey: 'nav.templates', icon: Copy, permission: 'INSURANCE_TEMPLATE:VIEW' },
     ],
   },
   {
