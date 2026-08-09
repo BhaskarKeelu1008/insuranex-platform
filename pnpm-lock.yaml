@@ -111,9 +111,15 @@ importers:
       '@insuranex/authorization':
         specifier: workspace:*
         version: link:../../packages/authorization
+      '@insuranex/claim-engine':
+        specifier: workspace:*
+        version: link:../../packages/claim-engine
       '@insuranex/config-engine':
         specifier: workspace:*
         version: link:../../packages/config-engine
+      '@insuranex/coverage-engine':
+        specifier: workspace:*
+        version: link:../../packages/coverage-engine
       '@insuranex/database':
         specifier: workspace:*
         version: link:../../database
@@ -126,6 +132,9 @@ importers:
       '@insuranex/form-engine':
         specifier: workspace:*
         version: link:../../packages/form-engine
+      '@insuranex/payment-engine':
+        specifier: workspace:*
+        version: link:../../packages/payment-engine
       '@insuranex/policy-engine':
         specifier: workspace:*
         version: link:../../packages/policy-engine
@@ -147,6 +156,9 @@ importers:
       '@insuranex/rule-engine':
         specifier: workspace:*
         version: link:../../packages/rule-engine
+      '@insuranex/settlement-engine':
+        specifier: workspace:*
+        version: link:../../packages/settlement-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -396,6 +408,28 @@ importers:
         specifier: ^3.2.4
         version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
 
+  packages/claim-engine:
+    dependencies:
+      '@insuranex/coverage-engine':
+        specifier: workspace:*
+        version: link:../coverage-engine
+      '@insuranex/policy-engine':
+        specifier: workspace:*
+        version: link:../policy-engine
+      '@insuranex/rating-engine':
+        specifier: workspace:*
+        version: link:../rating-engine
+      '@insuranex/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
+
   packages/config-engine:
     dependencies:
       '@insuranex/shared':
@@ -414,6 +448,25 @@ importers:
 
   packages/conversation-engine:
     dependencies:
+      '@insuranex/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
+
+  packages/coverage-engine:
+    dependencies:
+      '@insuranex/rating-engine':
+        specifier: workspace:*
+        version: link:../rating-engine
+      '@insuranex/rule-engine':
+        specifier: workspace:*
+        version: link:../rule-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared
@@ -500,6 +553,25 @@ importers:
 
   packages/notification-engine:
     dependencies:
+      '@insuranex/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
+
+  packages/payment-engine:
+    dependencies:
+      '@insuranex/policy-engine':
+        specifier: workspace:*
+        version: link:../policy-engine
+      '@insuranex/rating-engine':
+        specifier: workspace:*
+        version: link:../rating-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared
@@ -621,6 +693,25 @@ importers:
 
   packages/rule-engine:
     dependencies:
+      '@insuranex/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
+
+  packages/settlement-engine:
+    dependencies:
+      '@insuranex/rating-engine':
+        specifier: workspace:*
+        version: link:../rating-engine
+      '@insuranex/rule-engine':
+        specifier: workspace:*
+        version: link:../rule-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared

@@ -1,8 +1,8 @@
 /**
- * Development-only bootstrap seed (Phase 2–9).
+ * Development-only bootstrap seed (Phase 2–10).
  * Creates Tenant A / Tenant B with distinct experience themes, translations,
- * example fields, GI LOB/products, quote/policy number sequences, policy transaction types,
- * reinsurance programs/treaties, and Example Customer Form.
+ * example fields, GI LOB/products, quote/policy/claim number sequences,
+ * policy transaction types, reinsurance programs/treaties, and Example Customer Form.
  * NEVER use default credentials in production.
  */
 import { config as loadEnv } from 'dotenv';
@@ -40,6 +40,7 @@ import { seedPlatformInsuranceCatalog, seedTenantInsurance } from './insurance-s
 import { seedPlatformPolicyTransactionTypes } from './policy-transaction-seed';
 import { seedTenantQuotes } from './quote-seed';
 import { seedTenantReinsurance } from './reinsurance-seed';
+import { seedTenantClaims } from './claims-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -728,10 +729,13 @@ async function seed(): Promise<void> {
       currencyCode: 'VND',
     });
 
-    console.log('[seed] Phase 9 development bootstrap complete');
-    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone + RI)`);
+    await seedTenantClaims(db, { tenantId: tenantA.tenant.id });
+    await seedTenantClaims(db, { tenantId: tenantB.tenant.id });
+
+    console.log('[seed] Phase 10 development bootstrap complete');
+    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone + RI + Claims)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
-    console.log('[seed] Policy transaction types + reinsurance programs/treaties seeded');
+    console.log('[seed] Claim number sequences seeded');
   } finally {
     await pool.end();
   }

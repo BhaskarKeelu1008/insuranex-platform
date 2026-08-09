@@ -8,14 +8,16 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 9 — Generic Reinsurance Configuration + Allocation Engine** is implemented on top of Phases 0–8.
+**Phase 11 — Claims Settlement + Payment Engine** is implemented on top of Phases 0–10.
 
-- Programs, versioned treaties (QS / Surplus / XOL foundation / Facultative), reinsurers, brokers
-- Deterministic allocation with retention/cession, snapshots, traces, historical effective dates
-- Same engine for Motor / Property / Commercial Drone; policy issuance & endorsement hooks
-- Docs: [docs/22-reinsurance-domain.md](./docs/22-reinsurance-domain.md), [docs/23-reinsurance-engine.md](./docs/23-reinsurance-engine.md)
+- Deterministic settlement pipeline (limits, deductible, excess, depreciation/recovery/salvage foundations)
+- Versioned settlements, partial payments, idempotency + concurrency balance protection
+- `@insuranex/settlement-engine` + `@insuranex/payment-engine`; finance events for Phase 12 only
+- Docs: [docs/27-settlement-engine.md](./docs/27-settlement-engine.md), [docs/28-payment-engine.md](./docs/28-payment-engine.md), [docs/29-claims-financial-model.md](./docs/29-claims-financial-model.md)
 
-**Not started:** Claims / Payments / Accounting / Settlement / full Renewal engine.
+Also includes **Phase 10 — Generic Claims + FNOL Engine** (`@insuranex/claim-engine`, `@insuranex/coverage-engine`, docs 24–26).
+
+**Not started:** Accounting / General Ledger / Bank integration / Reinsurance settlement.
 
 ### Local security bootstrap (dev only)
 

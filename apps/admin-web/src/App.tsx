@@ -33,6 +33,9 @@ import {
   ReinsuranceTreatiesPage,
   ReinsuranceTreatyDetailPage,
 } from './pages/reinsurance/ReinsuranceTreatiesPage';
+import { ClaimsListPage } from './pages/claims/ClaimsListPage';
+import { ClaimFnolPage } from './pages/claims/ClaimFnolPage';
+import { ClaimDetailPage } from './pages/claims/ClaimDetailPage';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -99,6 +102,9 @@ export function App() {
             <Route path="/reinsurance/reinsurers" element={<ReinsuranceReinsurersPage />} />
             <Route path="/reinsurance/brokers" element={<ReinsuranceBrokersPage />} />
             <Route path="/policies/:id/reinsurance" element={<PolicyReinsurancePage />} />
+            <Route path="/claims" element={<ClaimsListPage />} />
+            <Route path="/claims/new" element={<ClaimFnolPage />} />
+            <Route path="/claims/:id" element={<ClaimDetailPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

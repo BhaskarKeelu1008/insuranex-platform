@@ -70,6 +70,7 @@ const NAV: NavGroup[] = [
     items: [
       { to: '/quotes', labelKey: 'nav.quotes', icon: FileText, permission: 'QUOTE:VIEW' },
       { to: '/policies', labelKey: 'nav.policies', icon: ShieldCheck, permission: 'POLICY:VIEW' },
+      { to: '/claims', labelKey: 'nav.claims', icon: ClipboardList, permission: 'CLAIM:VIEW' },
     ],
   },
   {
