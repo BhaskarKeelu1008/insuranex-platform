@@ -8,17 +8,16 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 6 — Generic configuration-driven Quote Engine** is implemented on top of Phases 0–5.
+**Phase 7 — Generic configuration-driven Policy Issuance Engine** is implemented on top of Phases 0–6.
 
-- Generic Quote workspace (same engine for Motor / Property / Commercial Drone — no product-specific quote pages)
-- Quote snapshot + versioning, multi-risk, dynamic fields/covers
-- Business rule engine foundation + referral / approval
-- Pricing foundation with deterministic money + calculation trace
-- Docs: [docs/15-quote-engine.md](./docs/15-quote-engine.md), [docs/16-business-rule-engine.md](./docs/16-business-rule-engine.md), [docs/17-pricing-engine.md](./docs/17-pricing-engine.md)
+- Issue immutable policies from approved quotes (same engine for Motor / Property / Commercial Drone)
+- Policy snapshot + version 1 immutability, idempotent issuance, concurrency-safe numbering
+- Document storage/renderer abstractions + Policy Schedule / Certificate
+- Docs: [docs/18-policy-engine.md](./docs/18-policy-engine.md), [docs/19-document-engine.md](./docs/19-document-engine.md)
 
-**Not started:** Policy / Endorsement / Claims / Payments.
+**Not started:** Endorsements / Renewals / Claims / Payments.
 
-Next: **Policy** — only when explicitly instructed.
+Next: **Endorsements** — only when explicitly instructed.
 
 ### Local security bootstrap (dev only)
 
