@@ -1,7 +1,7 @@
 /**
- * Development-only bootstrap seed (Phase 2–5).
+ * Development-only bootstrap seed (Phase 2–6).
  * Creates Tenant A / Tenant B with distinct experience themes, translations,
- * example fields, GI LOB/products, and Example Customer Form.
+ * example fields, GI LOB/products, quote rules/pricing, and Example Customer Form.
  * NEVER use default credentials in production.
  */
 import { config as loadEnv } from 'dotenv';
@@ -36,6 +36,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 
 import { PLATFORM_PERMISSIONS } from '../common/permissions.catalog';
 import { seedPlatformInsuranceCatalog, seedTenantInsurance } from './insurance-seed';
+import { seedTenantQuotes } from './quote-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -698,7 +699,18 @@ async function seed(): Promise<void> {
       platformInsurance,
     );
 
-    console.log('[seed] Phase 5 development bootstrap complete');
+    await seedTenantQuotes(db, {
+      tenantId: tenantA.tenant.id,
+      userId: tenantA.adminId,
+      includeMotorAgeRule: true,
+    });
+    await seedTenantQuotes(db, {
+      tenantId: tenantB.tenant.id,
+      userId: tenantB.adminId,
+      includeMotorAgeRule: true,
+    });
+
+    console.log('[seed] Phase 6 development bootstrap complete');
     console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
   } finally {

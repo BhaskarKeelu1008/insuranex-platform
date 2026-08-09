@@ -6,6 +6,7 @@ import {
   Boxes,
   ClipboardList,
   Copy,
+  FileText,
   FormInput,
   Globe2,
   KeyRound,
@@ -59,6 +60,10 @@ const NAV: NavGroup[] = [
       { to: '/insurance/risks', labelKey: 'nav.risks', icon: AlertTriangle, permission: 'INSURANCE_RISK:VIEW' },
       { to: '/insurance/templates', labelKey: 'nav.templates', icon: Copy, permission: 'INSURANCE_TEMPLATE:VIEW' },
     ],
+  },
+  {
+    labelKey: 'nav.quotes',
+    items: [{ to: '/quotes', labelKey: 'nav.quotes', icon: FileText, permission: 'QUOTE:VIEW' }],
   },
   {
     labelKey: 'nav.experience',

@@ -60,11 +60,23 @@ export const PHASE5_PERMISSIONS = [
   { resource: 'INSURANCE_TEMPLATE', action: 'CLONE', description: 'Clone product from template' },
 ] as const;
 
+export const PHASE6_PERMISSIONS = [
+  { resource: 'QUOTE', action: 'VIEW', description: 'View quotes' },
+  { resource: 'QUOTE', action: 'CREATE', description: 'Create quotes' },
+  { resource: 'QUOTE', action: 'EDIT', description: 'Edit draft quotes' },
+  { resource: 'QUOTE', action: 'VALIDATE', description: 'Validate quote inputs' },
+  { resource: 'QUOTE', action: 'CALCULATE', description: 'Calculate quote premium' },
+  { resource: 'QUOTE', action: 'SUBMIT', description: 'Submit quote for approval' },
+  { resource: 'QUOTE', action: 'APPROVE', description: 'Approve quotes' },
+  { resource: 'QUOTE', action: 'DECLINE', description: 'Decline quotes' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
   ...PHASE4_PERMISSIONS,
   ...PHASE5_PERMISSIONS,
+  ...PHASE6_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

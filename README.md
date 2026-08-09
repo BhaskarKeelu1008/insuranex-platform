@@ -8,16 +8,17 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 5 — Insurance domain configuration** is implemented on top of Phases 0–4.1.
+**Phase 6 — Generic configuration-driven Quote Engine** is implemented on top of Phases 0–5.
 
-- LOB → Product → Sub-Class → Cover → Risk → Field assignment (configuration only)
-- Admin Studio **Insurance** navigation (generic — no LOB-specific pages)
-- Platform covers/risk types/templates + tenant products; Tenant A seeds **Commercial Drone Insurance**
-- Docs: [docs/14-insurance-domain-model.md](./docs/14-insurance-domain-model.md)
+- Generic Quote workspace (same engine for Motor / Property / Commercial Drone — no product-specific quote pages)
+- Quote snapshot + versioning, multi-risk, dynamic fields/covers
+- Business rule engine foundation + referral / approval
+- Pricing foundation with deterministic money + calculation trace
+- Docs: [docs/15-quote-engine.md](./docs/15-quote-engine.md), [docs/16-business-rule-engine.md](./docs/16-business-rule-engine.md), [docs/17-pricing-engine.md](./docs/17-pricing-engine.md)
 
-**Not started:** Quote / Policy / premium engine / Phase 6 transactions.
+**Not started:** Policy / Endorsement / Claims / Payments.
 
-Next: **Phase 6** — only when explicitly instructed.
+Next: **Policy** — only when explicitly instructed.
 
 ### Local security bootstrap (dev only)
 

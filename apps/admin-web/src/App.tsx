@@ -18,6 +18,9 @@ import { ProductDetailPage } from './pages/insurance/ProductDetailPage';
 import { ProductsListPage } from './pages/insurance/ProductsListPage';
 import { RisksPage } from './pages/insurance/RisksPage';
 import { TemplatesPage } from './pages/insurance/TemplatesPage';
+import { QuoteNewPage } from './pages/quotes/QuoteNewPage';
+import { QuotesListPage } from './pages/quotes/QuotesListPage';
+import { QuoteWorkspacePage } from './pages/quotes/QuoteWorkspacePage';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -67,6 +70,9 @@ export function App() {
             <Route path="/insurance/covers" element={<CoversPage />} />
             <Route path="/insurance/risks" element={<RisksPage />} />
             <Route path="/insurance/templates" element={<TemplatesPage />} />
+            <Route path="/quotes" element={<QuotesListPage />} />
+            <Route path="/quotes/new" element={<QuoteNewPage />} />
+            <Route path="/quotes/:id" element={<QuoteWorkspacePage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />
