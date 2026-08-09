@@ -78,6 +78,13 @@
       "when": 1786290000000,
       "tag": "0010_phase12_finance_accounting",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1786300000000,
+      "tag": "0011_phase13_distribution_commission",
+      "breakpoints": true
     }
   ]
 }

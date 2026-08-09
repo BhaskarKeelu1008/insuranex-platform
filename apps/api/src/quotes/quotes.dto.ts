@@ -24,6 +24,9 @@ export const createQuoteSchema = z.object({
   subClassId: z.string().uuid().optional().nullable(),
   currencyCode: z.string().min(3).max(3).optional(),
   channel: quoteChannelSchema.optional(),
+  producerId: z.string().uuid().optional().nullable(),
+  servicingProducerId: z.string().uuid().optional().nullable(),
+  distributionChannelCode: z.string().max(64).optional().nullable(),
   customer: z.object({
     partyType: customerPartyTypeSchema.default('INDIVIDUAL'),
     displayName: z.string().min(1),

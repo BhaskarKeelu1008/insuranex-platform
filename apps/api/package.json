@@ -26,6 +26,8 @@
     "@insuranex/settlement-engine": "workspace:*",
     "@insuranex/payment-engine": "workspace:*",
     "@insuranex/accounting-engine": "workspace:*",
+    "@insuranex/distribution-engine": "workspace:*",
+    "@insuranex/commission-engine": "workspace:*",
     "@insuranex/document-engine": "workspace:*",
     "@insuranex/rating-engine": "workspace:*",
     "@insuranex/rule-engine": "workspace:*",

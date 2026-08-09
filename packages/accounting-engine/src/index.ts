@@ -26,6 +26,10 @@ export const FINANCIAL_EVENT_TYPES = [
   'TAX_POSTED',
   'FEE_POSTED',
   'RECOVERY_RECORDED',
+  'COMMISSION_EARNED',
+  'COMMISSION_ADJUSTED',
+  'COMMISSION_REVERSED',
+  'COMMISSION_PAID',
 ] as const;
 
 export type FinancialEventType = (typeof FINANCIAL_EVENT_TYPES)[number];

@@ -96,6 +96,12 @@ export const policies = pgTable(
     subClassId: uuid('sub_class_id').references(() => insuranceSubClasses.id, { onDelete: 'set null' }),
     currencyCode: text('currency_code').notNull(),
     status: policyStatusEnum('status').notNull().default('PENDING_ISSUANCE'),
+    /** Phase 13 — immutable distribution attribution at issuance (also in snapshot). */
+    producerId: uuid('producer_id'),
+    servicingProducerId: uuid('servicing_producer_id'),
+    distributionChannelCode: text('distribution_channel_code'),
+    producerCode: text('producer_code'),
+    producerSnapshot: jsonb('producer_snapshot').$type<Record<string, unknown>>().notNull().default({}),
     effectiveFrom: timestamp('effective_from', { withTimezone: true }).notNull(),
     effectiveTo: timestamp('effective_to', { withTimezone: true }),
     issuedAt: timestamp('issued_at', { withTimezone: true }),

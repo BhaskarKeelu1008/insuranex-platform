@@ -32,6 +32,8 @@ const ACCOUNTS: Array<{
   { code: '5000', name: 'Expenses', type: 'EXPENSE' },
   { code: '5100', name: 'Claims Expense', type: 'EXPENSE', parent: '5000' },
   { code: '4300', name: 'Ceded Premium', type: 'EXPENSE', parent: '5000' },
+  { code: '5200', name: 'Commission Expense', type: 'EXPENSE', parent: '5000' },
+  { code: '2400', name: 'Commission Payable', type: 'LIABILITY', parent: '2000' },
 ];
 
 type RuleSeed = {
@@ -121,6 +123,41 @@ const RULES: RuleSeed[] = [
         { accountCode: '2300', side: 'CREDIT' },
       ],
       createPayable: true,
+    },
+  },
+  {
+    code: 'COMMISSION_EARNED',
+    name: 'Commission earned',
+    eventType: 'COMMISSION_EARNED',
+    definition: {
+      entries: [
+        { accountCode: '5200', side: 'DEBIT' },
+        { accountCode: '2400', side: 'CREDIT' },
+      ],
+      createPayable: true,
+    },
+  },
+  {
+    code: 'COMMISSION_ADJUSTED',
+    name: 'Commission adjusted',
+    eventType: 'COMMISSION_ADJUSTED',
+    definition: {
+      entries: [
+        { accountCode: '5200', side: 'DEBIT', amountField: 'adjustment' },
+        { accountCode: '2400', side: 'CREDIT', amountField: 'adjustment' },
+      ],
+      createPayable: true,
+    },
+  },
+  {
+    code: 'COMMISSION_REVERSED',
+    name: 'Commission reversed',
+    eventType: 'COMMISSION_REVERSED',
+    definition: {
+      entries: [
+        { accountCode: '2400', side: 'DEBIT' },
+        { accountCode: '5200', side: 'CREDIT' },
+      ],
     },
   },
 ];
