@@ -29,6 +29,13 @@
       "when": 1786220000000,
       "tag": "0003_phase5_insurance",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1786230000000,
+      "tag": "0004_phase6_quotes",
+      "breakpoints": true
     }
   ]
 }

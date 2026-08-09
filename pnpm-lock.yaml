@@ -126,6 +126,15 @@ importers:
       '@insuranex/product-engine':
         specifier: workspace:*
         version: link:../../packages/product-engine
+      '@insuranex/quote-engine':
+        specifier: workspace:*
+        version: link:../../packages/quote-engine
+      '@insuranex/rating-engine':
+        specifier: workspace:*
+        version: link:../../packages/rating-engine
+      '@insuranex/rule-engine':
+        specifier: workspace:*
+        version: link:../../packages/rule-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -492,6 +501,28 @@ importers:
       '@insuranex/config-engine':
         specifier: workspace:*
         version: link:../config-engine
+      '@insuranex/shared':
+        specifier: workspace:*
+        version: link:../shared
+    devDependencies:
+      typescript:
+        specifier: ^5.9.2
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.11)
+
+  packages/quote-engine:
+    dependencies:
+      '@insuranex/product-engine':
+        specifier: workspace:*
+        version: link:../product-engine
+      '@insuranex/rating-engine':
+        specifier: workspace:*
+        version: link:../rating-engine
+      '@insuranex/rule-engine':
+        specifier: workspace:*
+        version: link:../rule-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared

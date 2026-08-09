@@ -28,7 +28,7 @@ import {
   type Database,
 } from '@insuranex/database';
 import { AppError } from '@insuranex/shared';
-import { and, asc, desc, eq, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
@@ -469,17 +469,39 @@ export class InsuranceService {
       )
       .orderBy(asc(insuranceProductRisks.displayOrder));
 
-    const fieldAssignments = await this.db
-      .select()
+    const riskTypeIds = riskRows.map((r) => r.risk.riskTypeId);
+    const subClassIds = subClasses.map((s) => s.id);
+    const fieldTargetIds = [id, ...riskTypeIds, ...subClassIds];
+
+    const fieldAssignmentRows = await this.db
+      .select({
+        assignment: insuranceFieldAssignments,
+        fieldItem: configurationItems,
+      })
       .from(insuranceFieldAssignments)
+      .innerJoin(
+        configurationItems,
+        eq(configurationItems.id, insuranceFieldAssignments.fieldItemId),
+      )
       .where(
         and(
           eq(insuranceFieldAssignments.tenantId, tenantId),
-          eq(insuranceFieldAssignments.targetType, 'PRODUCT'),
-          eq(insuranceFieldAssignments.targetId, id),
+          inArray(insuranceFieldAssignments.targetId, fieldTargetIds),
         ),
       )
       .orderBy(asc(insuranceFieldAssignments.displayOrder));
+
+    const fieldAssignments = fieldAssignmentRows
+      .filter((row) => {
+        if (row.assignment.targetType === 'PRODUCT') return row.assignment.targetId === id;
+        if (row.assignment.targetType === 'RISK_TYPE') return riskTypeIds.includes(row.assignment.targetId);
+        if (row.assignment.targetType === 'SUB_CLASS') return subClassIds.includes(row.assignment.targetId);
+        return false;
+      })
+      .map((row) => ({
+        ...row.assignment,
+        fieldCode: row.fieldItem.code,
+      }));
 
     const versions = await this.db
       .select()
@@ -884,6 +906,7 @@ export class InsuranceService {
         targetType: f.targetType as FieldAssignmentTargetType,
         targetId: f.targetId,
         fieldItemId: f.fieldItemId,
+        fieldCode: (f as { fieldCode?: string }).fieldCode,
         section: f.section,
         displayOrder: f.displayOrder,
         required: f.required,
