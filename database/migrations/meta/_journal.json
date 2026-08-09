@@ -71,6 +71,13 @@
       "when": 1786280000000,
       "tag": "0009_phase11_settlement_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1786290000000,
+      "tag": "0010_phase12_finance_accounting",
+      "breakpoints": true
     }
   ]
 }

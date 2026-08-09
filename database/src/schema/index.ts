@@ -8,3 +8,4 @@ export * from './policy-transactions';
 export * from './reinsurance';
 export * from './claims';
 export * from './settlements';
+export * from './finance';

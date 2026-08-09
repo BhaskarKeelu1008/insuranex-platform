@@ -19,7 +19,17 @@ import {
   Shield,
   ShieldCheck,
   Users,
+  Wallet,
   X,
+  Activity,
+  BookOpen,
+  Calendar,
+  Scale,
+  BookText,
+  Book,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Landmark,
 } from 'lucide-react';
 import { BrandLogo, Button } from '@insuranex/ui';
 
@@ -71,6 +81,21 @@ const NAV: NavGroup[] = [
       { to: '/quotes', labelKey: 'nav.quotes', icon: FileText, permission: 'QUOTE:VIEW' },
       { to: '/policies', labelKey: 'nav.policies', icon: ShieldCheck, permission: 'POLICY:VIEW' },
       { to: '/claims', labelKey: 'nav.claims', icon: ClipboardList, permission: 'CLAIM:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.finance',
+    items: [
+      { to: '/finance/dashboard', labelKey: 'finance.dashboard.title', icon: Wallet, permission: 'FINANCE:REPORT_VIEW' },
+      { to: '/finance/accounts', labelKey: 'finance.accounts.title', icon: BookOpen, permission: 'FINANCE:VIEW' },
+      { to: '/finance/periods', labelKey: 'finance.periods.title', icon: Calendar, permission: 'FINANCE:VIEW' },
+      { to: '/finance/accounting-rules', labelKey: 'finance.rules.title', icon: Scale, permission: 'FINANCE:VIEW' },
+      { to: '/finance/events', labelKey: 'finance.events.title', icon: Activity, permission: 'FINANCE:VIEW' },
+      { to: '/finance/journals', labelKey: 'finance.journals.title', icon: BookText, permission: 'FINANCE:VIEW' },
+      { to: '/finance/general-ledger', labelKey: 'finance.gl.title', icon: Book, permission: 'FINANCE:REPORT_VIEW' },
+      { to: '/finance/trial-balance', labelKey: 'finance.trialBalance.title', icon: Landmark, permission: 'FINANCE:REPORT_VIEW' },
+      { to: '/finance/receivables', labelKey: 'finance.receivables.title', icon: ArrowDownLeft, permission: 'FINANCE:VIEW' },
+      { to: '/finance/payables', labelKey: 'finance.payables.title', icon: ArrowUpRight, permission: 'FINANCE:VIEW' },
     ],
   },
   {

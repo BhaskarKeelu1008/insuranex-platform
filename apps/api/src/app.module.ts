@@ -21,6 +21,7 @@ import { QuotesModule } from './quotes/quotes.module';
 import { PoliciesModule } from './policies/policies.module';
 import { ReinsuranceModule } from './reinsurance/reinsurance.module';
 import { ClaimsModule } from './claims/claims.module';
+import { FinanceModule } from './finance/finance.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { ClaimsModule } from './claims/claims.module';
     PoliciesModule,
     ReinsuranceModule,
     ClaimsModule,
+    FinanceModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

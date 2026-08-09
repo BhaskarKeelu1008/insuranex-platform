@@ -132,6 +132,16 @@ export const PHASE11_PERMISSIONS = [
   { resource: 'PAYMENT', action: 'CANCEL', description: 'Cancel claim payments' },
 ] as const;
 
+export const PHASE12_PERMISSIONS = [
+  { resource: 'FINANCE', action: 'VIEW', description: 'View finance configuration and journals' },
+  { resource: 'FINANCE', action: 'CREATE', description: 'Create accounts, rules, and financial events' },
+  { resource: 'FINANCE', action: 'EDIT', description: 'Edit finance configuration' },
+  { resource: 'FINANCE', action: 'POST', description: 'Post journals' },
+  { resource: 'FINANCE', action: 'REVERSE', description: 'Reverse posted journals' },
+  { resource: 'FINANCE', action: 'PERIOD_MANAGE', description: 'Open and close accounting periods' },
+  { resource: 'FINANCE', action: 'REPORT_VIEW', description: 'View ledger, trial balance, and statements' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -143,6 +153,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE9_PERMISSIONS,
   ...PHASE10_PERMISSIONS,
   ...PHASE11_PERMISSIONS,
+  ...PHASE12_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

@@ -40,6 +40,7 @@ import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { FinanceService } from '../finance/finance.service';
 import type {
   AssessmentDto,
   CreatePaymentDto,
@@ -55,6 +56,7 @@ export class SettlementsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
+    private readonly finance: FinanceService,
   ) {}
 
   async listSettlements(claimId: string) {
@@ -342,6 +344,8 @@ export class SettlementsService {
       eventType: 'SETTLEMENT_APPROVED',
       settlementVersionId: settlementId,
       actorUserId: userId,
+      currencyCode: settlement.currencyCode,
+      amount: String(settlement.approvedAmount),
       payload: { approvedAmount: settlement.approvedAmount, currencyCode: settlement.currencyCode },
     });
 
@@ -715,6 +719,8 @@ export class SettlementsService {
       settlementVersionId: payment.settlementVersionId,
       paymentId,
       actorUserId: userId,
+      currencyCode: payment.currencyCode,
+      amount: String(payment.amount),
       payload: { amount: payment.amount },
     });
 
@@ -908,6 +914,8 @@ export class SettlementsService {
     paymentId?: string;
     actorUserId?: string | null;
     payload: Record<string, unknown>;
+    currencyCode?: string;
+    amount?: string;
   }) {
     await this.db.insert(claimFinancialEvents).values({
       tenantId: args.tenantId,
@@ -918,6 +926,54 @@ export class SettlementsService {
       actorUserId: args.actorUserId ?? null,
       payload: args.payload,
     });
+
+    const glMap: Record<string, string> = {
+      SETTLEMENT_APPROVED: 'CLAIM_SETTLEMENT_APPROVED',
+      PAYMENT_REQUESTED: 'CLAIM_PAYMENT_REQUESTED',
+      PAYMENT_SUCCESS: 'CLAIM_PAYMENT_SUCCESS',
+      PAYMENT_FAILED: 'CLAIM_PAYMENT_FAILED',
+      RECOVERY_RECORDED: 'RECOVERY_RECORDED',
+    };
+    const glType = glMap[args.eventType];
+    // Payment failure must not post successful payment accounting; REQUESTED/FAILED are events only.
+    if (!glType || glType === 'CLAIM_PAYMENT_REQUESTED' || glType === 'CLAIM_PAYMENT_FAILED') {
+      return;
+    }
+    if (glType === 'RECOVERY_RECORDED') return;
+
+    const amount =
+      args.amount ??
+      (typeof args.payload.approvedAmount === 'string'
+        ? args.payload.approvedAmount
+        : typeof args.payload.amount === 'string'
+          ? args.payload.amount
+          : null);
+    if (!amount || !args.currencyCode) return;
+
+    try {
+      const sourceId = args.paymentId ?? args.settlementVersionId ?? args.claimId;
+      await this.finance.ingestEventInternal({
+        tenantId: args.tenantId,
+        userId: args.actorUserId,
+        dto: {
+          eventType: glType,
+          sourceModule: 'CLAIM',
+          sourceId,
+          currencyCode: args.currencyCode,
+          amount,
+          idempotencyKey: `${glType}:CLAIM:${sourceId}`,
+          metadata: {
+            claimId: args.claimId,
+            settlementVersionId: args.settlementVersionId,
+            paymentId: args.paymentId,
+            ...args.payload,
+          },
+          autoPost: true,
+        },
+      });
+    } catch {
+      // GL posting is best-effort; claim financial event already recorded
+    }
   }
 
   private async requireClaim(tenantId: string, claimId: string) {

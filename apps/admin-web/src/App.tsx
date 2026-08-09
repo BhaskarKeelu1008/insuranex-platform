@@ -36,6 +36,20 @@ import {
 import { ClaimsListPage } from './pages/claims/ClaimsListPage';
 import { ClaimFnolPage } from './pages/claims/ClaimFnolPage';
 import { ClaimDetailPage } from './pages/claims/ClaimDetailPage';
+import {
+  AccountStatementPage,
+  AccountingPeriodsPage,
+  AccountingRulesPage,
+  ChartOfAccountsPage,
+  FinanceDashboardPage,
+  FinancialEventsPage,
+  GeneralLedgerPage,
+  JournalDetailPage,
+  JournalsListPage,
+  PayablesPage,
+  ReceivablesPage,
+  TrialBalancePage,
+} from './pages/finance/FinancePages';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -105,6 +119,18 @@ export function App() {
             <Route path="/claims" element={<ClaimsListPage />} />
             <Route path="/claims/new" element={<ClaimFnolPage />} />
             <Route path="/claims/:id" element={<ClaimDetailPage />} />
+            <Route path="/finance/dashboard" element={<FinanceDashboardPage />} />
+            <Route path="/finance/accounts" element={<ChartOfAccountsPage />} />
+            <Route path="/finance/periods" element={<AccountingPeriodsPage />} />
+            <Route path="/finance/accounting-rules" element={<AccountingRulesPage />} />
+            <Route path="/finance/events" element={<FinancialEventsPage />} />
+            <Route path="/finance/journals" element={<JournalsListPage />} />
+            <Route path="/finance/journals/:id" element={<JournalDetailPage />} />
+            <Route path="/finance/general-ledger" element={<GeneralLedgerPage />} />
+            <Route path="/finance/trial-balance" element={<TrialBalancePage />} />
+            <Route path="/finance/accounts/:id/statement" element={<AccountStatementPage />} />
+            <Route path="/finance/receivables" element={<ReceivablesPage />} />
+            <Route path="/finance/payables" element={<PayablesPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />
