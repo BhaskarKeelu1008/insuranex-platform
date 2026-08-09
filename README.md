@@ -8,16 +8,14 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 7 — Generic configuration-driven Policy Issuance Engine** is implemented on top of Phases 0–6.
+**Phase 8 — Generic Policy Servicing & Endorsement Engine** is implemented on top of Phases 0–7.
 
-- Issue immutable policies from approved quotes (same engine for Motor / Property / Commercial Drone)
-- Policy snapshot + version 1 immutability, idempotent issuance, concurrency-safe numbering
-- Document storage/renderer abstractions + Policy Schedule / Certificate
-- Docs: [docs/18-policy-engine.md](./docs/18-policy-engine.md), [docs/19-document-engine.md](./docs/19-document-engine.md)
+- Immutable policy versions; servicing via transactions (endorsement / cancellation / reinstatement / correction)
+- Change-set + before/after UI, premium recalculation via Phase 6 rating/rules, optimistic concurrency + idempotent execute
+- Same engine for Motor / Property / Commercial Drone — no product-specific endorsement pages
+- Docs: [docs/20-policy-servicing.md](./docs/20-policy-servicing.md), [docs/21-endorsement-engine.md](./docs/21-endorsement-engine.md)
 
-**Not started:** Endorsements / Renewals / Claims / Payments.
-
-Next: **Endorsements** — only when explicitly instructed.
+**Not started:** Claims / Payments / Reinsurance / full Renewal engine / Accounting.
 
 ### Local security bootstrap (dev only)
 

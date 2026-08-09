@@ -23,6 +23,9 @@ import { QuotesListPage } from './pages/quotes/QuotesListPage';
 import { QuoteWorkspacePage } from './pages/quotes/QuoteWorkspacePage';
 import { PoliciesListPage } from './pages/policies/PoliciesListPage';
 import { PolicyDetailPage } from './pages/policies/PolicyDetailPage';
+import { PolicyTransactionDetailPage } from './pages/policies/PolicyTransactionDetailPage';
+import { PolicyTransactionNewPage } from './pages/policies/PolicyTransactionNewPage';
+import { PolicyTransactionsPage } from './pages/policies/PolicyTransactionsPage';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -77,6 +80,12 @@ export function App() {
             <Route path="/quotes/:id" element={<QuoteWorkspacePage />} />
             <Route path="/policies" element={<PoliciesListPage />} />
             <Route path="/policies/:id" element={<PolicyDetailPage />} />
+            <Route path="/policies/:id/transactions" element={<PolicyTransactionsPage />} />
+            <Route path="/policies/:id/transactions/new" element={<PolicyTransactionNewPage />} />
+            <Route
+              path="/policies/:id/transactions/:transactionId"
+              element={<PolicyTransactionDetailPage />}
+            />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

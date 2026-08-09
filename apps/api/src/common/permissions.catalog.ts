@@ -79,6 +79,17 @@ export const PHASE7_PERMISSIONS = [
   { resource: 'POLICY', action: 'DOCUMENT_GENERATE', description: 'Generate policy documents' },
 ] as const;
 
+export const PHASE8_PERMISSIONS = [
+  { resource: 'POLICY_TRANSACTION', action: 'VIEW', description: 'View policy servicing transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'CREATE', description: 'Create policy servicing transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'EDIT', description: 'Edit draft policy transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'VALIDATE', description: 'Validate policy transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'SUBMIT', description: 'Submit policy transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'APPROVE', description: 'Approve or reject policy transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'EXECUTE', description: 'Execute policy transactions' },
+  { resource: 'POLICY_TRANSACTION', action: 'CANCEL', description: 'Cancel policy transactions' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -86,6 +97,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE5_PERMISSIONS,
   ...PHASE6_PERMISSIONS,
   ...PHASE7_PERMISSIONS,
+  ...PHASE8_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

@@ -117,6 +117,16 @@ export function PolicyDetailPage() {
         ]}
         actions={
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {hasPermission('POLICY_TRANSACTION:VIEW') ? (
+              <Button variant="secondary" onClick={() => navigate(`/policies/${id}/transactions`)}>
+                {t('txn.list')}
+              </Button>
+            ) : null}
+            {hasPermission('POLICY_TRANSACTION:CREATE') ? (
+              <Button onClick={() => navigate(`/policies/${id}/transactions/new`)}>
+                {t('txn.new')}
+              </Button>
+            ) : null}
             {hasPermission('POLICY:DOCUMENT_GENERATE') ? (
               <>
                 <Button variant="secondary" disabled={busy} onClick={() => void generate('POLICY_SCHEDULE')}>
