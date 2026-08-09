@@ -1,8 +1,8 @@
 /**
- * Development-only bootstrap seed (Phase 2–8).
+ * Development-only bootstrap seed (Phase 2–9).
  * Creates Tenant A / Tenant B with distinct experience themes, translations,
  * example fields, GI LOB/products, quote/policy number sequences, policy transaction types,
- * and Example Customer Form.
+ * reinsurance programs/treaties, and Example Customer Form.
  * NEVER use default credentials in production.
  */
 import { config as loadEnv } from 'dotenv';
@@ -39,6 +39,7 @@ import { PLATFORM_PERMISSIONS } from '../common/permissions.catalog';
 import { seedPlatformInsuranceCatalog, seedTenantInsurance } from './insurance-seed';
 import { seedPlatformPolicyTransactionTypes } from './policy-transaction-seed';
 import { seedTenantQuotes } from './quote-seed';
+import { seedTenantReinsurance } from './reinsurance-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -714,10 +715,23 @@ async function seed(): Promise<void> {
 
     await seedPlatformPolicyTransactionTypes(db);
 
-    console.log('[seed] Phase 8 development bootstrap complete');
-    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone)`);
+    await seedTenantReinsurance(db, {
+      tenantId: tenantA.tenant.id,
+      userId: tenantA.adminId,
+      includeDrone: true,
+      currencyCode: 'USD',
+    });
+    await seedTenantReinsurance(db, {
+      tenantId: tenantB.tenant.id,
+      userId: tenantB.adminId,
+      includeDrone: false,
+      currencyCode: 'VND',
+    });
+
+    console.log('[seed] Phase 9 development bootstrap complete');
+    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone + RI)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
-    console.log('[seed] Policy transaction types seeded (endorsement / cancellation / reinstatement / correction)');
+    console.log('[seed] Policy transaction types + reinsurance programs/treaties seeded');
   } finally {
     await pool.end();
   }

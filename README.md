@@ -8,14 +8,14 @@ Insurers will configure organization, identity, forms, products, rules, rating, 
 
 ## Current status
 
-**Phase 8 — Generic Policy Servicing & Endorsement Engine** is implemented on top of Phases 0–7.
+**Phase 9 — Generic Reinsurance Configuration + Allocation Engine** is implemented on top of Phases 0–8.
 
-- Immutable policy versions; servicing via transactions (endorsement / cancellation / reinstatement / correction)
-- Change-set + before/after UI, premium recalculation via Phase 6 rating/rules, optimistic concurrency + idempotent execute
-- Same engine for Motor / Property / Commercial Drone — no product-specific endorsement pages
-- Docs: [docs/20-policy-servicing.md](./docs/20-policy-servicing.md), [docs/21-endorsement-engine.md](./docs/21-endorsement-engine.md)
+- Programs, versioned treaties (QS / Surplus / XOL foundation / Facultative), reinsurers, brokers
+- Deterministic allocation with retention/cession, snapshots, traces, historical effective dates
+- Same engine for Motor / Property / Commercial Drone; policy issuance & endorsement hooks
+- Docs: [docs/22-reinsurance-domain.md](./docs/22-reinsurance-domain.md), [docs/23-reinsurance-engine.md](./docs/23-reinsurance-engine.md)
 
-**Not started:** Claims / Payments / Reinsurance / full Renewal engine / Accounting.
+**Not started:** Claims / Payments / Accounting / Settlement / full Renewal engine.
 
 ### Local security bootstrap (dev only)
 

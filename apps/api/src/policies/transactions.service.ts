@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import type { PolicyIssuanceSnapshot } from '@insuranex/policy-engine';
 import {
   applyChangesInMemory,
@@ -33,6 +33,7 @@ import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { ReinsuranceService } from '../reinsurance/reinsurance.service';
 import { PoliciesService } from './policies.service';
 import type { CreateTransactionDto, DecideDto, UpdateTransactionDto } from './transactions.dto';
 
@@ -46,6 +47,7 @@ export class PolicyTransactionsService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
     private readonly policiesService: PoliciesService,
+    @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
   ) {}
 
   async listTypes(policyId: string) {
@@ -580,6 +582,16 @@ export class PolicyTransactionsService {
       } catch {
         // document generation is best-effort after execute
       }
+    }
+
+    // Phase 9 — recalculate reinsurance for the new policy version (previous allocations remain).
+    try {
+      const again = await this.findTx(tenantId, policyId, transactionId);
+      if (again.resultingPolicyVersionId) {
+        await this.reinsurance.allocateAfterPolicyVersionChange(policyId, again.resultingPolicyVersionId);
+      }
+    } catch {
+      // reinsurance allocation is best-effort foundation hook
     }
 
     await this.audit.write({

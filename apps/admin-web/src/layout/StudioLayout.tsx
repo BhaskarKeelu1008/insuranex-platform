@@ -59,6 +59,10 @@ const NAV: NavGroup[] = [
       { to: '/insurance/covers', labelKey: 'nav.covers', icon: ShieldCheck, permission: 'INSURANCE_COVER:VIEW' },
       { to: '/insurance/risks', labelKey: 'nav.risks', icon: AlertTriangle, permission: 'INSURANCE_RISK:VIEW' },
       { to: '/insurance/templates', labelKey: 'nav.templates', icon: Copy, permission: 'INSURANCE_TEMPLATE:VIEW' },
+      { to: '/reinsurance/programs', labelKey: 'nav.riPrograms', icon: Boxes, permission: 'REINSURANCE:VIEW' },
+      { to: '/reinsurance/treaties', labelKey: 'nav.riTreaties', icon: ClipboardList, permission: 'REINSURANCE:VIEW' },
+      { to: '/reinsurance/reinsurers', labelKey: 'nav.riReinsurers', icon: Users, permission: 'REINSURANCE:VIEW' },
+      { to: '/reinsurance/brokers', labelKey: 'nav.riBrokers', icon: Globe2, permission: 'REINSURANCE:VIEW' },
     ],
   },
   {

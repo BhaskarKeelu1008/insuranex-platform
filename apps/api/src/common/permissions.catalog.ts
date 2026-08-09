@@ -90,6 +90,18 @@ export const PHASE8_PERMISSIONS = [
   { resource: 'POLICY_TRANSACTION', action: 'CANCEL', description: 'Cancel policy transactions' },
 ] as const;
 
+export const PHASE9_PERMISSIONS = [
+  { resource: 'REINSURANCE', action: 'VIEW', description: 'View reinsurance configuration' },
+  { resource: 'REINSURANCE', action: 'CREATE', description: 'Create reinsurance configuration' },
+  { resource: 'REINSURANCE', action: 'EDIT', description: 'Edit reinsurance configuration' },
+  { resource: 'REINSURANCE', action: 'VALIDATE', description: 'Validate reinsurance treaty versions' },
+  { resource: 'REINSURANCE', action: 'SUBMIT', description: 'Submit reinsurance treaty versions' },
+  { resource: 'REINSURANCE', action: 'APPROVE', description: 'Approve reinsurance treaty versions' },
+  { resource: 'REINSURANCE', action: 'PUBLISH', description: 'Publish reinsurance treaty versions' },
+  { resource: 'REINSURANCE', action: 'ALLOCATE', description: 'Calculate reinsurance allocations' },
+  { resource: 'REINSURANCE', action: 'VIEW_ALLOCATION', description: 'View reinsurance allocations' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -98,6 +110,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE6_PERMISSIONS,
   ...PHASE7_PERMISSIONS,
   ...PHASE8_PERMISSIONS,
+  ...PHASE9_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

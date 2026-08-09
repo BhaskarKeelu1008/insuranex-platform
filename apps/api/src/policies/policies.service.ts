@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import {
   LocalDevelopmentStorage,
   TextScheduleRenderer,
@@ -34,6 +34,7 @@ import path from 'node:path';
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { ReinsuranceService } from '../reinsurance/reinsurance.service';
 import { QuotesService } from '../quotes/quotes.service';
 import type { GenerateDocumentDto, IssueFromQuoteDto } from './policies.dto';
 
@@ -50,6 +51,7 @@ export class PoliciesService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
     private readonly quotesService: QuotesService,
+    @Inject(forwardRef(() => ReinsuranceService)) private readonly reinsurance: ReinsuranceService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -403,6 +405,25 @@ export class PoliciesService {
     if (dto.generateDocuments !== false) {
       await this.generateDocument(policyId, { documentType: 'POLICY_SCHEDULE' });
       await this.generateDocument(policyId, { documentType: 'POLICY_CERTIFICATE' });
+    }
+
+    try {
+      const assembled = await this.getPolicy(policyId);
+      const [version] = await this.db
+        .select({ id: policyVersions.id })
+        .from(policyVersions)
+        .where(
+          and(
+            eq(policyVersions.policyId, policyId),
+            eq(policyVersions.versionNumber, assembled.policy.currentVersionNumber),
+          ),
+        )
+        .limit(1);
+      if (version) {
+        await this.reinsurance.allocateAfterPolicyVersionChange(policyId, version.id);
+      }
+    } catch {
+      // reinsurance allocation foundation — best-effort after issuance
     }
 
     await this.audit.write({
