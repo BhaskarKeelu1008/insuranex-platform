@@ -4,15 +4,9 @@ import {
   assertCanReverse,
   assertJournalMutable,
   assertPeriodOpen,
-  buildFinancialEventIdempotencyKey,
-  buildJournalFromRule,
   buildReversalLines,
-  findPeriodForDate,
   formatJournalNumber,
-  selectHistoricalRuleVersion,
-  type AccountingRuleDefinition,
   type PeriodStatus,
-  type ResolvedAccount,
 } from '@insuranex/accounting-engine';
 import {
   accountingPeriods,
@@ -28,8 +22,14 @@ import {
   receivables,
   type Database,
 } from '@insuranex/database';
+import {
+  enqueueFinancialEvent,
+  processFinancialEventToJournal,
+  replayFinancialEvent,
+  type DbExecutor,
+} from '@insuranex/finance-outbox';
 import { AppError } from '@insuranex/shared';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
 import { RequestContext } from '../common/request-context';
@@ -277,301 +277,146 @@ export class FinanceService {
     return { items };
   }
 
+  /** Outbox operational view (PENDING / RETRY / PROCESSING / DEAD / PROCESSED). */
+  async listOutboxEvents(status?: string) {
+    const { tenantId } = RequestContext.requirePrincipal();
+    const statuses = status
+      ? [status]
+      : ['PENDING', 'RETRY', 'PROCESSING', 'DEAD', 'PROCESSED'];
+    const items = await this.db
+      .select()
+      .from(financialEvents)
+      .where(
+        and(eq(financialEvents.tenantId, tenantId), inArray(financialEvents.processingStatus, statuses)),
+      )
+      .orderBy(desc(financialEvents.createdAt))
+      .limit(200);
+    return { items };
+  }
+
+  async getOutboxEvent(id: string) {
+    const { tenantId } = RequestContext.requirePrincipal();
+    const [event] = await this.db
+      .select()
+      .from(financialEvents)
+      .where(and(eq(financialEvents.id, id), eq(financialEvents.tenantId, tenantId)))
+      .limit(1);
+    if (!event) throw new AppError('NOT_FOUND', 'Financial event not found', 404);
+    return { event };
+  }
+
+  async replayOutboxEvent(id: string) {
+    const { tenantId, userId } = RequestContext.requirePrincipal();
+    const event = await replayFinancialEvent(this.db, {
+      tenantId,
+      eventId: id,
+      actorUserId: userId,
+    });
+    await this.audit.write({
+      action: 'EVENT_REPLAYED',
+      resourceType: 'FINANCIAL_EVENT',
+      resourceId: id,
+      result: 'SUCCESS',
+      metadata: { correlationId: event.correlationId, processingStatus: event.processingStatus },
+    });
+    return { event };
+  }
+
   /**
-   * Ingest a financial event and optionally auto-post a journal.
+   * Manual Studio ingest — enqueues a durable PENDING outbox event (worker posts journals).
    * Idempotent by (tenantId, idempotencyKey).
    */
   async ingestEvent(dto: IngestEventDto) {
     const { tenantId, userId } = RequestContext.requirePrincipal();
-    return this.ingestEventInternal({
+    return this.enqueueEventInternal({
       tenantId,
       userId,
       dto,
     });
   }
 
-  /** Called from other modules without re-reading principal (already in request). */
+  /**
+   * Enqueue a financial outbox event. Prefer calling inside the business DB transaction.
+   * Never posts journals synchronously — worker is authoritative for posting.
+   */
+  async enqueueEventInternal(args: {
+    tenantId: string;
+    userId?: string | null;
+    dto: IngestEventDto;
+    /** Optional transaction / executor — required for atomic business+outbox commits. */
+    db?: DbExecutor;
+  }) {
+    const { tenantId, userId, dto } = args;
+    const executor = args.db ?? this.db;
+    const result = await enqueueFinancialEvent(executor, {
+      tenantId,
+      userId,
+      eventType: dto.eventType,
+      sourceModule: dto.sourceModule,
+      sourceId: dto.sourceId,
+      currencyCode: dto.currencyCode,
+      amount: dto.amount,
+      idempotencyKey: dto.idempotencyKey,
+      transactionDate: dto.transactionDate,
+      tax: dto.tax,
+      fee: dto.fee,
+      adjustment: dto.adjustment,
+      metadata: dto.metadata,
+      correlationId:
+        typeof dto.metadata?.correlationId === 'string' ? dto.metadata.correlationId : undefined,
+      aggregateType:
+        typeof dto.metadata?.aggregateType === 'string'
+          ? dto.metadata.aggregateType
+          : dto.sourceModule,
+      aggregateId:
+        typeof dto.metadata?.aggregateId === 'string' ? dto.metadata.aggregateId : dto.sourceId,
+    });
+
+    if (result.created && !args.db) {
+      await this.audit.write({
+        action: 'EVENT_CREATED',
+        resourceType: 'FINANCIAL_EVENT',
+        resourceId: result.event.id,
+        result: 'SUCCESS',
+        tenantId,
+        actorUserId: userId,
+        metadata: {
+          eventType: dto.eventType,
+          sourceModule: dto.sourceModule,
+          sourceId: dto.sourceId,
+          correlationId: result.event.correlationId,
+          idempotent: false,
+        },
+      });
+    }
+
+    return {
+      event: result.event,
+      journal: result.event.journalId ? await this.getJournal(result.event.journalId) : null,
+      idempotent: result.idempotent,
+    };
+  }
+
+  /** @deprecated Prefer enqueueEventInternal — kept for call-site migration. */
   async ingestEventInternal(args: {
     tenantId: string;
     userId?: string | null;
     dto: IngestEventDto;
+    db?: DbExecutor;
   }) {
-    const { tenantId, userId, dto } = args;
-    const idempotencyKey =
-      dto.idempotencyKey ??
-      buildFinancialEventIdempotencyKey({
-        eventType: dto.eventType,
-        sourceModule: dto.sourceModule,
-        sourceId: dto.sourceId,
-      });
-
-    const [existing] = await this.db
-      .select()
-      .from(financialEvents)
-      .where(and(eq(financialEvents.tenantId, tenantId), eq(financialEvents.idempotencyKey, idempotencyKey)))
-      .limit(1);
-    if (existing) {
-      if (existing.journalId) {
-        return this.getJournal(existing.journalId);
-      }
-      return { event: existing, journal: null, idempotent: true };
-    }
-
-    const txnDate = dto.transactionDate ? new Date(dto.transactionDate) : new Date();
-    const [event] = await this.db
-      .insert(financialEvents)
-      .values({
-        tenantId,
-        eventType: dto.eventType,
-        sourceModule: dto.sourceModule,
-        sourceId: dto.sourceId,
-        idempotencyKey,
-        transactionDate: txnDate,
-        currencyCode: dto.currencyCode,
-        amount: dto.amount,
-        metadata: {
-          ...(dto.metadata ?? {}),
-          adjustment: dto.adjustment,
-          tax: dto.tax,
-          fee: dto.fee,
-        },
-        actorUserId: userId ?? null,
-      })
-      .returning();
-
-    if (dto.autoPost === false) {
-      return { event, journal: null, idempotent: false };
-    }
-
-    try {
-      const journal = await this.processEventToJournal(tenantId, event!, userId ?? null);
-      return { event, journal, idempotent: false };
-    } catch (err) {
-      const code = err instanceof Error ? err.message.split(':')[0]! : 'ACCOUNTING_FAILED';
-      const message = err instanceof Error ? err.message : 'Accounting failed';
-      await this.db
-        .update(financialEvents)
-        .set({
-          processingStatus: 'FAILED',
-          errorCode: code,
-          errorMessage: message,
-          processedAt: new Date(),
-        })
-        .where(eq(financialEvents.id, event!.id));
-      if (code === 'ACCOUNTING_RULE_NOT_FOUND' || code === 'ACCOUNTING_PERIOD_CLOSED') {
-        throw new AppError(code, message, 409);
-      }
-      throw err instanceof AppError ? err : new AppError(code, message, 400);
-    }
+    return this.enqueueEventInternal(args);
   }
 
-  private async processEventToJournal(
-    tenantId: string,
-    event: typeof financialEvents.$inferSelect,
-    userId: string | null,
-  ) {
-    const periods = await this.db
+  /** Process a single event immediately (tests / ops). Prefer worker in production. */
+  async processEventNow(eventId: string) {
+    const [event] = await this.db
       .select()
-      .from(accountingPeriods)
-      .where(eq(accountingPeriods.tenantId, tenantId));
-    const period = findPeriodForDate(
-      periods.map((p) => ({
-        ...p,
-        status: p.status as PeriodStatus,
-      })),
-      event.transactionDate,
-    );
-    if (!period) throw new AppError('NOT_FOUND', 'No accounting period for transaction date', 404);
-    assertPeriodOpen(period.status as PeriodStatus);
-
-    const rules = await this.db
-      .select()
-      .from(accountingRules)
-      .where(
-        and(eq(accountingRules.tenantId, tenantId), eq(accountingRules.eventType, event.eventType)),
-      );
-    if (!rules.length) throw new Error('ACCOUNTING_RULE_NOT_FOUND');
-
-    let selectedVersion: typeof accountingRuleVersions.$inferSelect | null = null;
-    let selectedRule: (typeof rules)[0] | null = null;
-    const meta = (event.metadata ?? {}) as Record<string, unknown>;
-
-    for (const rule of rules) {
-      const versions = await this.db
-        .select()
-        .from(accountingRuleVersions)
-        .where(eq(accountingRuleVersions.ruleId, rule.id));
-      const version = selectHistoricalRuleVersion(versions, event.transactionDate);
-      if (!version) continue;
-      const definition = version.definition as AccountingRuleDefinition;
-      const match = definition.match ?? {};
-      let ok = true;
-      for (const [k, v] of Object.entries(match)) {
-        if (String(meta[k] ?? '') !== String(v ?? '')) {
-          ok = false;
-          break;
-        }
-      }
-      if (ok) {
-        selectedVersion = version;
-        selectedRule = rule;
-        break;
-      }
-    }
-
-    // Prefer first published version for event type when no match filters
-    if (!selectedVersion) {
-      for (const rule of rules) {
-        const versions = await this.db
-          .select()
-          .from(accountingRuleVersions)
-          .where(eq(accountingRuleVersions.ruleId, rule.id));
-        const version = selectHistoricalRuleVersion(versions, event.transactionDate);
-        if (version) {
-          const definition = version.definition as AccountingRuleDefinition;
-          if (!definition.match || Object.keys(definition.match).length === 0) {
-            selectedVersion = version;
-            selectedRule = rule;
-            break;
-          }
-        }
-      }
-    }
-
-    if (!selectedVersion || !selectedRule) throw new Error('ACCOUNTING_RULE_NOT_FOUND');
-
-    const accounts = await this.db
-      .select()
-      .from(chartOfAccounts)
-      .where(eq(chartOfAccounts.tenantId, tenantId));
-    const accountsByCode = new Map<string, ResolvedAccount>(
-      accounts.map((a) => [
-        a.accountCode,
-        {
-          id: a.id,
-          accountCode: a.accountCode,
-          accountType: a.accountType,
-          name: a.name,
-        },
-      ]),
-    );
-
-    const definition = selectedVersion.definition as AccountingRuleDefinition;
-    const proposal = buildJournalFromRule({
-      currencyCode: event.currencyCode,
-      amounts: {
-        amount: event.amount,
-        adjustment: typeof meta.adjustment === 'string' ? meta.adjustment : undefined,
-        tax: typeof meta.tax === 'string' ? meta.tax : undefined,
-        fee: typeof meta.fee === 'string' ? meta.fee : undefined,
-      },
-      definition,
-      accountsByCode,
-      dimensions: {
-        lob: meta.lob,
-        product: meta.product,
-        policyId: meta.policyId,
-        claimId: meta.claimId,
-      },
-      description: `${event.eventType} / ${selectedRule.code}`,
-      eventType: event.eventType,
-      ruleCode: selectedRule.code,
-    });
-
-    const journalNumber = await this.allocateJournalNumber(tenantId);
-    const [journal] = await this.db
-      .insert(journals)
-      .values({
-        tenantId,
-        journalNumber,
-        accountingPeriodId: period.id,
-        financialEventId: event.id,
-        accountingRuleVersionId: selectedVersion.id,
-        journalDate: event.transactionDate,
-        sourceType: event.sourceModule,
-        sourceId: event.sourceId,
-        currencyCode: event.currencyCode,
-        status: 'POSTED',
-        description: `${event.eventType} — ${selectedRule.name}`,
-        totalDebit: proposal.totalDebit,
-        totalCredit: proposal.totalCredit,
-        accountingTrace: {
-          ...proposal.trace,
-          financialEventId: event.id,
-          ruleCode: selectedRule.code,
-          ruleVersion: selectedVersion.versionNumber,
-          periodCode: period.periodCode,
-        },
-        createdBy: userId,
-        postedAt: new Date(),
-        postedBy: userId,
-      })
-      .returning();
-
-    await this.db.insert(journalLines).values(
-      proposal.lines.map((l) => ({
-        tenantId,
-        journalId: journal!.id,
-        lineNumber: l.lineNumber,
-        accountId: l.accountId,
-        accountCode: l.accountCode,
-        description: l.description,
-        debitAmount: l.debitAmount,
-        creditAmount: l.creditAmount,
-        currencyCode: l.currencyCode,
-        dimensions: l.dimensions,
-      })),
-    );
-
-    if (proposal.createReceivable) {
-      await this.db.insert(receivables).values({
-        tenantId,
-        reference: journal!.journalNumber,
-        counterpartyRef: typeof meta.customerId === 'string' ? meta.customerId : null,
-        sourceType: event.sourceModule,
-        sourceId: event.sourceId,
-        currencyCode: event.currencyCode,
-        amount: event.amount,
-        outstandingAmount: event.amount,
-        status: 'OPEN',
-        journalId: journal!.id,
-        metadata: meta,
-      });
-    }
-    if (proposal.createPayable) {
-      await this.db.insert(payables).values({
-        tenantId,
-        reference: journal!.journalNumber,
-        sourceType: event.sourceModule,
-        sourceId: event.sourceId,
-        currencyCode: event.currencyCode,
-        amount: event.amount,
-        outstandingAmount: event.amount,
-        status: 'OPEN',
-        journalId: journal!.id,
-        metadata: meta,
-      });
-    }
-
-    await this.db
-      .update(financialEvents)
-      .set({
-        processingStatus: 'PROCESSED',
-        status: 'PROCESSED',
-        journalId: journal!.id,
-        processedAt: new Date(),
-      })
-      .where(eq(financialEvents.id, event.id));
-
-    await this.audit.write({
-      action: 'POST',
-      resourceType: 'JOURNAL',
-      resourceId: journal!.id,
-      result: 'SUCCESS',
-      metadata: { journalNumber, eventType: event.eventType },
-    });
-
-    return this.getJournal(journal!.id);
+      .from(financialEvents)
+      .where(eq(financialEvents.id, eventId))
+      .limit(1);
+    if (!event) throw new AppError('NOT_FOUND', 'Financial event not found', 404);
+    const { journalId } = await processFinancialEventToJournal(this.db, event, event.actorUserId);
+    return this.getJournal(journalId);
   }
 
   // ── Journals ──────────────────────────────────────────────

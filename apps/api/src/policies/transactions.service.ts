@@ -571,6 +571,40 @@ export class PolicyTransactionsService {
             updatedAt: new Date(),
           })
           .where(eq(policyTransactions.id, tx.id));
+
+        // Phase 14 — durable premium adjustment outbox event (same TX as endorsement)
+        const adjustment = impact.premiumAdjustment ?? '0';
+        if (Number(adjustment) !== 0) {
+          const eventType =
+            type.transactionKind === 'CANCELLATION' || Number(adjustment) < 0
+              ? Number(adjustment) < 0
+                ? 'PREMIUM_ADJUSTED'
+                : 'PREMIUM_REFUNDED'
+              : 'PREMIUM_ADJUSTED';
+          await this.finance.enqueueEventInternal({
+            tenantId,
+            userId,
+            db: dbTx,
+            dto: {
+              eventType: eventType === 'PREMIUM_REFUNDED' ? 'PREMIUM_ADJUSTED' : eventType,
+              sourceModule: 'POLICY_TRANSACTION',
+              sourceId: tx.id,
+              currencyCode: assembled.policy.currencyCode,
+              amount: adjustment,
+              adjustment,
+              idempotencyKey: `PREMIUM_ADJUSTED:POLICY_TRANSACTION:${tx.id}`,
+              metadata: {
+                policyId,
+                transactionKind: type.transactionKind,
+                transactionTypeCode: tx.transactionTypeCode,
+                product: assembled.product?.code ?? null,
+                customerId: assembled.policy.customerId,
+                aggregateType: 'POLICY_TRANSACTION',
+                aggregateId: tx.id,
+              },
+            },
+          });
+        }
       });
     } catch (err) {
       if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
@@ -598,43 +632,7 @@ export class PolicyTransactionsService {
       // reinsurance allocation is best-effort foundation hook
     }
 
-    // Phase 12 — premium adjustment / refund financial events (adjustment only)
-    try {
-      const adjustment = impact.premiumAdjustment ?? '0';
-      if (Number(adjustment) !== 0) {
-        const eventType =
-          type.transactionKind === 'CANCELLATION' || Number(adjustment) < 0
-            ? Number(adjustment) < 0
-              ? 'PREMIUM_ADJUSTED'
-              : 'PREMIUM_REFUNDED'
-            : 'PREMIUM_ADJUSTED';
-        await this.finance.ingestEventInternal({
-          tenantId,
-          userId,
-          dto: {
-            eventType: eventType === 'PREMIUM_REFUNDED' ? 'PREMIUM_ADJUSTED' : eventType,
-            sourceModule: 'POLICY_TRANSACTION',
-            sourceId: tx.id,
-            currencyCode: assembled.policy.currencyCode,
-            amount: adjustment,
-            adjustment,
-            idempotencyKey: `PREMIUM_ADJUSTED:POLICY_TRANSACTION:${tx.id}`,
-            metadata: {
-              policyId,
-              transactionKind: type.transactionKind,
-              transactionTypeCode: tx.transactionTypeCode,
-              product: assembled.product?.code ?? null,
-              customerId: assembled.policy.customerId,
-            },
-            autoPost: true,
-          },
-        });
-      }
-    } catch {
-      // accounting posting is best-effort after endorsement execute
-    }
-
-    // Phase 13 — commission adjustment / clawback foundation
+    // Phase 13/14 — commission adjustment / clawback (finance enqueue atomic with commission TX)
     try {
       const adjustment = impact.premiumAdjustment ?? '0';
       if (type.transactionKind === 'CANCELLATION') {

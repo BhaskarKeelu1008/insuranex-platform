@@ -85,6 +85,13 @@
       "when": 1786300000000,
       "tag": "0011_phase13_distribution_commission",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1786310000000,
+      "tag": "0012_phase14_financial_outbox",
+      "breakpoints": true
     }
   ]
 }

@@ -156,6 +156,11 @@ export const PHASE13_PERMISSIONS = [
   { resource: 'COMMISSION', action: 'REPORT_VIEW', description: 'View commission statements and reports' },
 ] as const;
 
+export const PHASE14_PERMISSIONS = [
+  { resource: 'OUTBOX', action: 'VIEW', description: 'View financial outbox / deferred accounting events' },
+  { resource: 'OUTBOX', action: 'REPLAY', description: 'Replay dead or failed financial outbox events' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -169,6 +174,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE11_PERMISSIONS,
   ...PHASE12_PERMISSIONS,
   ...PHASE13_PERMISSIONS,
+  ...PHASE14_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

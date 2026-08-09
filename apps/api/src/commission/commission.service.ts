@@ -531,6 +531,41 @@ export class CommissionService {
           });
         }
 
+        // Phase 14 — durable commission finance outbox event (same TX)
+        if (dto.autoPostFinance !== false && Number(calc.commissionAmount) !== 0) {
+          const eventType =
+            txType === 'REVERSAL'
+              ? 'COMMISSION_REVERSED'
+              : txType === 'ADJUSTMENT'
+                ? 'COMMISSION_ADJUSTED'
+                : 'COMMISSION_EARNED';
+          const amount =
+            txType === 'REVERSAL'
+              ? String(Math.abs(Number(calc.commissionAmount)))
+              : calc.commissionAmount;
+          await this.finance.enqueueEventInternal({
+            tenantId,
+            userId,
+            db: tx,
+            dto: {
+              eventType,
+              sourceModule: 'COMMISSION',
+              sourceId: transaction!.id,
+              currencyCode: calc.currencyCode,
+              amount,
+              adjustment: txType === 'ADJUSTMENT' ? calc.commissionAmount : undefined,
+              idempotencyKey: `${eventType}:COMMISSION:${transaction!.id}`,
+              metadata: {
+                policyId: policy.id,
+                producerId: primaryId,
+                commissionTransactionId: transaction!.id,
+                aggregateType: 'COMMISSION',
+                aggregateId: transaction!.id,
+              },
+            },
+          });
+        }
+
         return transaction!;
       });
 
@@ -545,42 +580,6 @@ export class CommissionService {
           type: txType,
         },
       });
-
-      if (dto.autoPostFinance !== false && Number(calc.commissionAmount) !== 0) {
-        try {
-          const eventType =
-            txType === 'REVERSAL'
-              ? 'COMMISSION_REVERSED'
-              : txType === 'ADJUSTMENT'
-                ? 'COMMISSION_ADJUSTED'
-                : 'COMMISSION_EARNED';
-          const amount =
-            txType === 'REVERSAL'
-              ? String(Math.abs(Number(calc.commissionAmount)))
-              : calc.commissionAmount;
-          await this.finance.ingestEventInternal({
-            tenantId,
-            userId,
-            dto: {
-              eventType,
-              sourceModule: 'COMMISSION',
-              sourceId: result.id,
-              currencyCode: calc.currencyCode,
-              amount,
-              adjustment: txType === 'ADJUSTMENT' ? calc.commissionAmount : undefined,
-              idempotencyKey: `${eventType}:COMMISSION:${result.id}`,
-              metadata: {
-                policyId: policy.id,
-                producerId: primaryId,
-                commissionTransactionId: result.id,
-              },
-              autoPost: true,
-            },
-          });
-        } catch {
-          // finance posting best-effort
-        }
-      }
 
       return { transaction: result, calculation: calc, idempotent: false };
     } catch (err) {

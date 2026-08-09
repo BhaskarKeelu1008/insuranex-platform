@@ -44,6 +44,13 @@ type EventRow = {
   processingStatus: string;
   journalId: string | null;
   createdAt: string;
+  attemptCount?: number;
+  lastError?: string | null;
+  errorMessage?: string | null;
+  processedAt?: string | null;
+  aggregateType?: string | null;
+  aggregateId?: string | null;
+  correlationId?: string | null;
 };
 
 type Journal = {
@@ -420,22 +427,42 @@ export function AccountingRulesPage() {
 
 export function FinancialEventsPage() {
   const { t, formatCurrencyValue } = useExperience();
+  const { hasPermission } = useAuth();
   const [items, setItems] = useState<EventRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [replaying, setReplaying] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const path = hasPermission('OUTBOX:VIEW') ? '/finance/outbox' : '/finance/events';
+      const res = await apiFetch<{ items: EventRow[] }>(path);
+      setItems(res.items);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
+    } finally {
+      setLoading(false);
+    }
+  }, [t, hasPermission]);
 
   useEffect(() => {
-    void (async () => {
-      try {
-        const res = await apiFetch<{ items: EventRow[] }>('/finance/events');
-        setItems(res.items);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : t('error.loadFailed'));
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [t]);
+    void load();
+  }, [load]);
+
+  const replay = async (id: string) => {
+    if (!hasPermission('OUTBOX:REPLAY')) return;
+    setReplaying(id);
+    try {
+      await apiFetch(`/finance/outbox/${id}/replay`, { method: 'POST' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('error.loadFailed'));
+    } finally {
+      setReplaying(null);
+    }
+  };
 
   return (
     <div>
@@ -462,9 +489,12 @@ export function FinancialEventsPage() {
             render: (row) => t(`finance.event.${row.eventType}`) || row.eventType,
           },
           {
-            key: 'source',
-            header: t('finance.source'),
-            render: (row) => `${row.sourceModule} / ${row.sourceId.slice(0, 8)}…`,
+            key: 'aggregate',
+            header: t('finance.outbox.aggregate'),
+            render: (row) =>
+              row.aggregateType
+                ? `${row.aggregateType} / ${(row.aggregateId ?? row.sourceId).slice(0, 8)}…`
+                : `${row.sourceModule} / ${row.sourceId.slice(0, 8)}…`,
           },
           {
             key: 'amount',
@@ -477,6 +507,26 @@ export function FinancialEventsPage() {
             render: (row) => <StatusBadge status={row.processingStatus} />,
           },
           {
+            key: 'attempts',
+            header: t('finance.outbox.attempts'),
+            render: (row) => String(row.attemptCount ?? 0),
+          },
+          {
+            key: 'created',
+            header: t('finance.outbox.createdAt'),
+            render: (row) => new Date(row.createdAt).toLocaleString(),
+          },
+          {
+            key: 'error',
+            header: t('finance.outbox.lastError'),
+            render: (row) => row.errorMessage ?? row.lastError ?? '—',
+          },
+          {
+            key: 'processed',
+            header: t('finance.outbox.processedAt'),
+            render: (row) => (row.processedAt ? new Date(row.processedAt).toLocaleString() : '—'),
+          },
+          {
             key: 'journal',
             header: t('finance.journal'),
             render: (row) =>
@@ -484,6 +534,23 @@ export function FinancialEventsPage() {
                 <Link to={`/finance/journals/${row.journalId}`} style={{ color: 'var(--inx-color-accent)' }}>
                   {t('common.view')}
                 </Link>
+              ) : (
+                '—'
+              ),
+          },
+          {
+            key: 'actions',
+            header: t('common.actions'),
+            render: (row) =>
+              hasPermission('OUTBOX:REPLAY') && (row.processingStatus === 'DEAD' || row.processingStatus === 'RETRY') ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={replaying === row.id}
+                  onClick={() => void replay(row.id)}
+                >
+                  {t('finance.outbox.replay')}
+                </Button>
               ) : (
                 '—'
               ),

@@ -10,6 +10,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@insuranex/accounting-engine": "workspace:*",
+    "@insuranex/database": "workspace:*",
+    "@insuranex/finance-outbox": "workspace:*",
     "@insuranex/shared": "workspace:*",
     "dotenv": "^17.4.2"
   },

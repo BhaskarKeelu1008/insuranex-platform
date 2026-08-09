@@ -91,6 +91,24 @@ export class FinanceController {
     return this.finance.listEvents();
   }
 
+  @Get('outbox')
+  @RequirePermissions('OUTBOX:VIEW')
+  listOutbox(@Query('status') status?: string) {
+    return this.finance.listOutboxEvents(status);
+  }
+
+  @Get('outbox/:id')
+  @RequirePermissions('OUTBOX:VIEW')
+  getOutbox(@Param('id') id: string) {
+    return this.finance.getOutboxEvent(id);
+  }
+
+  @Post('outbox/:id/replay')
+  @RequirePermissions('OUTBOX:REPLAY')
+  replayOutbox(@Param('id') id: string) {
+    return this.finance.replayOutboxEvent(id);
+  }
+
   @Post('events')
   @RequirePermissions('FINANCE:CREATE')
   ingest(@Body(new ZodValidationPipe(ingestEventSchema)) body: IngestEventDto) {

@@ -307,46 +307,51 @@ export class SettlementsService {
     const settlement = await this.requireSettlement(tenantId, claimId, settlementId);
     assertSettlementStatusTransition(settlement.status as SettlementStatus, 'APPROVED');
     const now = new Date();
-    const [updated] = await this.db
-      .update(settlementVersions)
-      .set({
+    const updated = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(settlementVersions)
+        .set({
+          status: 'APPROVED',
+          approvedBy: userId,
+          approvedAt: now,
+          outstandingAmount: settlement.approvedAmount,
+          updatedAt: now,
+        })
+        .where(and(eq(settlementVersions.id, settlementId), eq(settlementVersions.tenantId, tenantId)))
+        .returning();
+
+      await tx.insert(settlementApprovals).values({
+        tenantId,
+        settlementVersionId: settlementId,
+        claimId,
         status: 'APPROVED',
-        approvedBy: userId,
-        approvedAt: now,
-        outstandingAmount: settlement.approvedAmount,
-        updatedAt: now,
-      })
-      .where(eq(settlementVersions.id, settlementId))
-      .returning();
+        decidedBy: userId,
+        decidedAt: now,
+        notes: dto.notes,
+      });
 
-    await this.db.insert(settlementApprovals).values({
-      tenantId,
-      settlementVersionId: settlementId,
-      claimId,
-      status: 'APPROVED',
-      decidedBy: userId,
-      decidedAt: now,
-      notes: dto.notes,
-    });
+      await tx
+        .update(claims)
+        .set({
+          approvedSettlementAmount: settlement.approvedAmount,
+          updatedBy: userId,
+          updatedAt: now,
+        })
+        .where(and(eq(claims.id, claimId), eq(claims.tenantId, tenantId)));
 
-    await this.db
-      .update(claims)
-      .set({
-        approvedSettlementAmount: settlement.approvedAmount,
-        updatedBy: userId,
-        updatedAt: now,
-      })
-      .where(and(eq(claims.id, claimId), eq(claims.tenantId, tenantId)));
+      await this.emitFinanceEvent({
+        tenantId,
+        claimId,
+        eventType: 'SETTLEMENT_APPROVED',
+        settlementVersionId: settlementId,
+        actorUserId: userId,
+        currencyCode: settlement.currencyCode,
+        amount: String(settlement.approvedAmount),
+        payload: { approvedAmount: settlement.approvedAmount, currencyCode: settlement.currencyCode },
+        db: tx,
+      });
 
-    await this.emitFinanceEvent({
-      tenantId,
-      claimId,
-      eventType: 'SETTLEMENT_APPROVED',
-      settlementVersionId: settlementId,
-      actorUserId: userId,
-      currencyCode: settlement.currencyCode,
-      amount: String(settlement.approvedAmount),
-      payload: { approvedAmount: settlement.approvedAmount, currencyCode: settlement.currencyCode },
+      return row;
     });
 
     await this.audit.write({
@@ -367,7 +372,7 @@ export class SettlementsService {
     const [updated] = await this.db
       .update(settlementVersions)
       .set({ status: 'REJECTED', updatedAt: now })
-      .where(eq(settlementVersions.id, settlementId))
+      .where(and(eq(settlementVersions.id, settlementId), eq(settlementVersions.tenantId, tenantId)))
       .returning();
     await this.db.insert(settlementApprovals).values({
       tenantId,
@@ -529,7 +534,7 @@ export class SettlementsService {
     const [updated] = await this.db
       .update(claimPayments)
       .set({ status: 'APPROVED', approvedBy: userId, updatedAt: new Date() })
-      .where(eq(claimPayments.id, paymentId))
+      .where(and(eq(claimPayments.id, paymentId), eq(claimPayments.tenantId, tenantId)))
       .returning();
     await this.db.insert(paymentEvents).values({
       tenantId,
@@ -560,7 +565,7 @@ export class SettlementsService {
       await this.db
         .update(claimPayments)
         .set({ status: 'PROCESSING', updatedAt: new Date() })
-        .where(eq(claimPayments.id, paymentId));
+        .where(and(eq(claimPayments.id, paymentId), eq(claimPayments.tenantId, tenantId)));
       await this.db.insert(paymentEvents).values({
         tenantId,
         paymentId,
@@ -580,7 +585,7 @@ export class SettlementsService {
           processedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(claimPayments.id, paymentId))
+        .where(and(eq(claimPayments.id, paymentId), eq(claimPayments.tenantId, tenantId)))
         .returning();
       await this.db.insert(paymentEvents).values({
         tenantId,
@@ -668,7 +673,12 @@ export class SettlementsService {
           paymentLockVersion: srow.paymentLockVersion + 1,
           updatedAt: new Date(),
         })
-        .where(eq(settlementVersions.id, payment.settlementVersionId));
+        .where(
+          and(
+            eq(settlementVersions.id, payment.settlementVersionId),
+            eq(settlementVersions.tenantId, tenantId),
+          ),
+        );
 
       const [success] = await tx
         .update(claimPayments)
@@ -677,7 +687,7 @@ export class SettlementsService {
           processedAt: new Date(),
           updatedAt: new Date(),
         })
-        .where(eq(claimPayments.id, paymentId))
+        .where(and(eq(claimPayments.id, paymentId), eq(claimPayments.tenantId, tenantId)))
         .returning();
 
       await tx.insert(paymentEvents).values({
@@ -707,21 +717,22 @@ export class SettlementsService {
           updatedBy: userId,
           updatedAt: new Date(),
         })
-        .where(eq(claims.id, claimId));
+        .where(and(eq(claims.id, claimId), eq(claims.tenantId, tenantId)));
+
+      await this.emitFinanceEvent({
+        tenantId,
+        claimId,
+        eventType: 'PAYMENT_SUCCESS',
+        settlementVersionId: payment.settlementVersionId,
+        paymentId,
+        actorUserId: userId,
+        currencyCode: payment.currencyCode,
+        amount: String(payment.amount),
+        payload: { amount: payment.amount },
+        db: tx,
+      });
 
       return success;
-    });
-
-    await this.emitFinanceEvent({
-      tenantId,
-      claimId,
-      eventType: 'PAYMENT_SUCCESS',
-      settlementVersionId: payment.settlementVersionId,
-      paymentId,
-      actorUserId: userId,
-      currencyCode: payment.currencyCode,
-      amount: String(payment.amount),
-      payload: { amount: payment.amount },
     });
 
     await this.audit.write({
@@ -916,8 +927,11 @@ export class SettlementsService {
     payload: Record<string, unknown>;
     currencyCode?: string;
     amount?: string;
+    /** When provided, claim financial event + GL outbox enqueue share this transaction. */
+    db?: Parameters<Parameters<Database['transaction']>[0]>[0] | Database;
   }) {
-    await this.db.insert(claimFinancialEvents).values({
+    const executor = args.db ?? this.db;
+    await executor.insert(claimFinancialEvents).values({
       tenantId: args.tenantId,
       claimId: args.claimId,
       eventType: args.eventType,
@@ -950,30 +964,28 @@ export class SettlementsService {
           : null);
     if (!amount || !args.currencyCode) return;
 
-    try {
-      const sourceId = args.paymentId ?? args.settlementVersionId ?? args.claimId;
-      await this.finance.ingestEventInternal({
-        tenantId: args.tenantId,
-        userId: args.actorUserId,
-        dto: {
-          eventType: glType,
-          sourceModule: 'CLAIM',
-          sourceId,
-          currencyCode: args.currencyCode,
-          amount,
-          idempotencyKey: `${glType}:CLAIM:${sourceId}`,
-          metadata: {
-            claimId: args.claimId,
-            settlementVersionId: args.settlementVersionId,
-            paymentId: args.paymentId,
-            ...args.payload,
-          },
-          autoPost: true,
+    const sourceId = args.paymentId ?? args.settlementVersionId ?? args.claimId;
+    await this.finance.enqueueEventInternal({
+      tenantId: args.tenantId,
+      userId: args.actorUserId,
+      db: executor,
+      dto: {
+        eventType: glType,
+        sourceModule: 'CLAIM',
+        sourceId,
+        currencyCode: args.currencyCode,
+        amount,
+        idempotencyKey: `${glType}:CLAIM:${sourceId}`,
+        metadata: {
+          claimId: args.claimId,
+          settlementVersionId: args.settlementVersionId,
+          paymentId: args.paymentId,
+          aggregateType: 'CLAIM',
+          aggregateId: args.claimId,
+          ...args.payload,
         },
-      });
-    } catch {
-      // GL posting is best-effort; claim financial event already recorded
-    }
+      },
+    });
   }
 
   private async requireClaim(tenantId: string, claimId: string) {

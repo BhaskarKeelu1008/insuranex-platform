@@ -191,7 +191,10 @@ export const accountingRuleVersions = pgTable(
   ],
 );
 
-/** Unified financial events consumed by accounting-engine. */
+/**
+ * Unified financial events — also the Phase 14 durable transactional outbox.
+ * processingStatus: PENDING | PROCESSING | PROCESSED | RETRY | DEAD
+ */
 export const financialEvents = pgTable(
   'financial_events',
   {
@@ -207,20 +210,35 @@ export const financialEvents = pgTable(
     currencyCode: text('currency_code').notNull(),
     amount: numeric('amount', { precision: 20, scale: 6 }).notNull(),
     status: text('status').notNull().default('PENDING'),
-    /** PROCESSED | FAILED | SKIPPED */
     processingStatus: text('processing_status').notNull().default('PENDING'),
     journalId: uuid('journal_id'),
     errorCode: text('error_code'),
     errorMessage: text('error_message'),
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
     actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    availableAt: timestamp('available_at', { withTimezone: true }).notNull().defaultNow(),
+    lockedAt: timestamp('locked_at', { withTimezone: true }),
+    lockedBy: text('locked_by'),
+    failedAt: timestamp('failed_at', { withTimezone: true }),
+    correlationId: text('correlation_id'),
+    aggregateType: text('aggregate_type'),
+    aggregateId: text('aggregate_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp('processed_at', { withTimezone: true }),
   },
   (table) => [
     uniqueIndex('financial_events_idempotency_uidx').on(table.tenantId, table.idempotencyKey),
     index('financial_events_tenant_type_idx').on(table.tenantId, table.eventType),
     index('financial_events_source_idx').on(table.tenantId, table.sourceModule, table.sourceId),
+    index('financial_events_outbox_poll_idx').on(table.processingStatus, table.availableAt, table.createdAt),
+    index('financial_events_outbox_tenant_status_idx').on(
+      table.tenantId,
+      table.processingStatus,
+      table.createdAt,
+    ),
+    index('financial_events_correlation_idx').on(table.tenantId, table.correlationId),
   ],
 );
 

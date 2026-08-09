@@ -426,6 +426,32 @@ export class PoliciesService {
           .set({ status: 'CONVERTED' })
           .where(and(eq(quoteVersions.id, version.id), eq(quoteVersions.tenantId, tenantId)));
 
+        // Phase 14 — durable PREMIUM_WRITTEN outbox event (same TX as issuance)
+        await this.finance.enqueueEventInternal({
+          tenantId,
+          userId,
+          db: tx,
+          dto: {
+            eventType: 'PREMIUM_WRITTEN',
+            sourceModule: 'POLICY',
+            sourceId: policy.id,
+            currencyCode: quote.currencyCode,
+            amount: String(quote.totalPremium ?? '0'),
+            tax: String(quote.totalTax ?? '0'),
+            fee: String(quote.totalFees ?? '0'),
+            idempotencyKey: `PREMIUM_WRITTEN:POLICY:${policy.id}`,
+            metadata: {
+              policyNumber: policy.policyNumber,
+              productId: quote.productId,
+              product: assembled.product?.code ?? null,
+              policyId: policy.id,
+              customerId: quote.customerId,
+              aggregateType: 'POLICY',
+              aggregateId: policy.id,
+            },
+          },
+        });
+
         return policy.id;
       });
     } catch (err) {
@@ -465,36 +491,7 @@ export class PoliciesService {
       // reinsurance allocation foundation — best-effort after issuance
     }
 
-    // Phase 12 — premium written financial event (best-effort)
-    try {
-      const assembled = await this.getPolicy(policyId);
-      await this.finance.ingestEventInternal({
-        tenantId,
-        userId,
-        dto: {
-          eventType: 'PREMIUM_WRITTEN',
-          sourceModule: 'POLICY',
-          sourceId: policyId,
-          currencyCode: assembled.policy.currencyCode,
-          amount: String(assembled.policy.totalPremium ?? '0'),
-          tax: String(assembled.policy.totalTax ?? '0'),
-          fee: String(assembled.policy.totalFees ?? '0'),
-          idempotencyKey: `PREMIUM_WRITTEN:POLICY:${policyId}`,
-          metadata: {
-            policyNumber: assembled.policy.policyNumber,
-            productId: assembled.policy.productId,
-            product: assembled.product?.code ?? null,
-            policyId,
-            customerId: assembled.policy.customerId,
-          },
-          autoPost: true,
-        },
-      });
-    } catch {
-      // accounting posting is best-effort; business issuance already committed
-    }
-
-    // Phase 13 — commission earned (best-effort)
+    // Phase 13/14 — commission earned (commission TX includes durable finance enqueue)
     try {
       await this.commission.calculateInternal({
         tenantId,
@@ -507,7 +504,7 @@ export class PoliciesService {
         },
       });
     } catch {
-      // commission calculation is best-effort after issuance
+      // commission calculation is best-effort after issuance (finance for commission is atomic with commission TX)
     }
 
     await this.audit.write({

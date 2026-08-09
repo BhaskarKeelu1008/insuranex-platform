@@ -377,6 +377,31 @@ export class ClaimsService {
             actorUserId: userId,
           });
         }
+
+        // Phase 14 — durable claim reserve outbox event (same TX as FNOL)
+        if (Number(dto.estimatedLoss) !== 0) {
+          await this.finance.enqueueEventInternal({
+            tenantId,
+            userId,
+            db: tx,
+            dto: {
+              eventType: 'CLAIM_RESERVE_CREATED',
+              sourceModule: 'CLAIM',
+              sourceId: row.id,
+              currencyCode: policy.currencyCode,
+              amount: dto.estimatedLoss,
+              idempotencyKey: `CLAIM_RESERVE_CREATED:CLAIM:${row.id}`,
+              metadata: {
+                claimId: row.id,
+                policyId: policy.id,
+                product: productCode ?? null,
+                lob: lobCode ?? null,
+                aggregateType: 'CLAIM',
+                aggregateId: row.id,
+              },
+            },
+          });
+        }
       });
     } catch (err) {
       if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
@@ -397,33 +422,6 @@ export class ClaimsService {
       result: 'SUCCESS',
       metadata: { fnol: true, policyId: policy.id },
     });
-
-    // Phase 12 — initial claim reserve financial event
-    try {
-      if (Number(dto.estimatedLoss) !== 0) {
-        await this.finance.ingestEventInternal({
-          tenantId,
-          userId,
-          dto: {
-            eventType: 'CLAIM_RESERVE_CREATED',
-            sourceModule: 'CLAIM',
-            sourceId: claimId,
-            currencyCode: policy.currencyCode,
-            amount: dto.estimatedLoss,
-            idempotencyKey: `CLAIM_RESERVE_CREATED:CLAIM:${claimId}`,
-            metadata: {
-              claimId,
-              policyId: policy.id,
-              product: productCode ?? null,
-              lob: lobCode ?? null,
-            },
-            autoPost: true,
-          },
-        });
-      }
-    } catch {
-      // accounting is best-effort after FNOL
-    }
 
     return this.getClaim(claimId);
   }
@@ -507,7 +505,7 @@ export class ClaimsService {
         updatedBy: userId,
         updatedAt: new Date(),
       })
-      .where(eq(claims.id, id));
+      .where(and(eq(claims.id, id), eq(claims.tenantId, tenantId)));
 
     await this.db.insert(claimEvents).values({
       tenantId,
@@ -561,7 +559,7 @@ export class ClaimsService {
           updatedBy: userId,
           updatedAt: new Date(),
         })
-        .where(and(eq(claims.id, id), eq(claims.versionNumber, claim.versionNumber)))
+        .where(and(eq(claims.id, id), eq(claims.tenantId, tenantId), eq(claims.versionNumber, claim.versionNumber)))
         .returning();
       if (!claimUpdate) throw new AppError('CLAIM_VERSION_CHANGED', 'Claim version changed', 409);
 
@@ -572,7 +570,7 @@ export class ClaimsService {
           reserveVersion: nextReserveVersion,
           updatedAt: new Date(),
         })
-        .where(eq(claimReserves.id, reserve.id));
+        .where(and(eq(claimReserves.id, reserve.id), eq(claimReserves.tenantId, tenantId)));
 
       await tx.insert(claimReserveTransactions).values({
         tenantId,
@@ -595,23 +593,11 @@ export class ClaimsService {
         metadata: { oldAmount: reserve.currentAmount, newAmount: dto.amount, adjustment: adj.adjustment },
       });
 
-      return claimUpdate;
-    });
-
-    await this.audit.write({
-      action: 'UPDATE',
-      resourceType: 'CLAIM_RESERVE',
-      resourceId: id,
-      result: 'SUCCESS',
-      metadata: { amount: dto.amount, version: updated.versionNumber },
-    });
-
-    // Phase 12 — reserve change posts adjustment only
-    try {
       if (Number(adj.adjustment) !== 0) {
-        await this.finance.ingestEventInternal({
+        await this.finance.enqueueEventInternal({
           tenantId,
           userId,
+          db: tx,
           dto: {
             eventType: 'CLAIM_RESERVE_CHANGED',
             sourceModule: 'CLAIM',
@@ -627,14 +613,23 @@ export class ClaimsService {
               lob: claim.lobCode,
               oldAmount: reserve.currentAmount,
               newAmount: dto.amount,
+              aggregateType: 'CLAIM',
+              aggregateId: id,
             },
-            autoPost: true,
           },
         });
       }
-    } catch {
-      // accounting is best-effort after reserve update
-    }
+
+      return claimUpdate;
+    });
+
+    await this.audit.write({
+      action: 'UPDATE',
+      resourceType: 'CLAIM_RESERVE',
+      resourceId: id,
+      result: 'SUCCESS',
+      metadata: { amount: dto.amount, version: updated.versionNumber },
+    });
 
     return this.getClaim(id);
   }
@@ -658,7 +653,7 @@ export class ClaimsService {
     await this.db
       .update(claims)
       .set({ assignedHandlerId: dto.assigneeUserId, updatedBy: userId, updatedAt: new Date() })
-      .where(eq(claims.id, id));
+      .where(and(eq(claims.id, id), eq(claims.tenantId, tenantId)));
     await this.db.insert(claimEvents).values({
       tenantId,
       claimId: id,
@@ -755,7 +750,7 @@ export class ClaimsService {
     await this.db
       .update(claims)
       .set({ status: 'REFERRED', versionNumber: claim.versionNumber + 1, updatedBy: userId, updatedAt: new Date() })
-      .where(eq(claims.id, id));
+      .where(and(eq(claims.id, id), eq(claims.tenantId, tenantId)));
     await this.db.insert(claimEvents).values({
       tenantId,
       claimId: id,
@@ -791,7 +786,7 @@ export class ClaimsService {
         updatedBy: userId,
         updatedAt: new Date(),
       })
-      .where(and(eq(claims.id, id), eq(claims.versionNumber, claim.versionNumber)));
+      .where(and(eq(claims.id, id), eq(claims.tenantId, tenantId), eq(claims.versionNumber, claim.versionNumber)));
     await this.db.insert(claimApprovals).values({
       tenantId,
       claimId: id,

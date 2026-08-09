@@ -46,7 +46,7 @@ export const ingestEventSchema = z.object({
   fee: z.string().regex(/^-?\d+(\.\d+)?$/).optional(),
   idempotencyKey: z.string().max(300).optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
-  autoPost: z.boolean().optional().default(true),
+  autoPost: z.boolean().optional(),
 });
 export type IngestEventDto = z.infer<typeof ingestEventSchema>;
 

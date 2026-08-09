@@ -546,6 +546,32 @@ export class ReinsuranceService {
             alloc,
           });
         }
+
+        const totalCeded = allocations.reduce((sum, a) => sum + Number(a.cededPremium || 0), 0);
+        if (totalCeded > 0) {
+          await this.finance.enqueueEventInternal({
+            tenantId,
+            userId,
+            db: tx,
+            dto: {
+              eventType: 'REINSURANCE_PREMIUM_CEDED',
+              sourceModule: 'REINSURANCE',
+              sourceId: executionKey,
+              currencyCode: policy.currencyCode,
+              amount: totalCeded.toFixed(2),
+              idempotencyKey: `REINSURANCE_PREMIUM_CEDED:REINSURANCE:${executionKey}`,
+              metadata: {
+                policyId,
+                policyVersionId: versionId,
+                allocationCount: allocations.length,
+                product: productCode ?? null,
+                lob: lobCode ?? null,
+                aggregateType: 'REINSURANCE',
+                aggregateId: executionKey,
+              },
+            },
+          });
+        }
       });
     } catch (err) {
       if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
@@ -561,35 +587,6 @@ export class ReinsuranceService {
       result: 'SUCCESS',
       metadata: { policyVersionId: versionId, count: allocations.length },
     });
-
-    // Phase 12 — reinsurance ceded premium foundation (no settlement)
-    try {
-      const totalCeded = allocations.reduce((sum, a) => sum + Number(a.cededPremium || 0), 0);
-      if (totalCeded > 0) {
-        await this.finance.ingestEventInternal({
-          tenantId,
-          userId,
-          dto: {
-            eventType: 'REINSURANCE_PREMIUM_CEDED',
-            sourceModule: 'REINSURANCE',
-            sourceId: executionKey,
-            currencyCode: policy.currencyCode,
-            amount: totalCeded.toFixed(2),
-            idempotencyKey: `REINSURANCE_PREMIUM_CEDED:REINSURANCE:${executionKey}`,
-            metadata: {
-              policyId,
-              policyVersionId: versionId,
-              allocationCount: allocations.length,
-              product: productCode ?? null,
-              lob: lobCode ?? null,
-            },
-            autoPost: true,
-          },
-        });
-      }
-    } catch {
-      // accounting is best-effort after reinsurance allocation
-    }
 
     return this.listPolicyAllocations(policyId);
   }
