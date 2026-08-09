@@ -28,10 +28,19 @@ import {
   replayFinancialEvent,
   type DbExecutor,
 } from '@insuranex/finance-outbox';
+import {
+  currencyScale,
+  moneyAdd,
+  moneyFromDecimal,
+  moneySub,
+  moneyToDecimalString,
+  moneyZero,
+} from '@insuranex/rating-engine';
 import { AppError } from '@insuranex/shared';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
+import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import type {
@@ -250,11 +259,13 @@ export class FinanceService {
     await this.db
       .update(accountingRuleVersions)
       .set({ status: 'PUBLISHED', publishedAt: new Date() })
-      .where(eq(accountingRuleVersions.id, version.id));
+      .where(
+        and(eq(accountingRuleVersions.id, version.id), eq(accountingRuleVersions.tenantId, tenantId)),
+      );
     await this.db
       .update(accountingRules)
       .set({ status: 'PUBLISHED', updatedAt: new Date() })
-      .where(eq(accountingRules.id, id));
+      .where(and(eq(accountingRules.id, id), eq(accountingRules.tenantId, tenantId)));
     await this.audit.write({
       action: 'PUBLISH',
       resourceType: 'ACCOUNTING_RULE',
@@ -266,32 +277,44 @@ export class FinanceService {
 
   // ── Events / ingest ───────────────────────────────────────
 
-  async listEvents() {
+  async listEvents(query?: { page?: string | number; pageSize?: string | number }) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
+    const where = eq(financialEvents.tenantId, tenantId);
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(financialEvents)
+      .where(where);
     const items = await this.db
       .select()
       .from(financialEvents)
-      .where(eq(financialEvents.tenantId, tenantId))
+      .where(where)
       .orderBy(desc(financialEvents.createdAt))
-      .limit(200);
-    return { items };
+      .limit(pageSize)
+      .offset(offset);
+    return { items, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   /** Outbox operational view (PENDING / RETRY / PROCESSING / DEAD / PROCESSED). */
-  async listOutboxEvents(status?: string) {
+  async listOutboxEvents(status?: string, query?: { page?: string | number; pageSize?: string | number }) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
     const statuses = status
       ? [status]
       : ['PENDING', 'RETRY', 'PROCESSING', 'DEAD', 'PROCESSED'];
+    const where = and(eq(financialEvents.tenantId, tenantId), inArray(financialEvents.processingStatus, statuses));
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(financialEvents)
+      .where(where);
     const items = await this.db
       .select()
       .from(financialEvents)
-      .where(
-        and(eq(financialEvents.tenantId, tenantId), inArray(financialEvents.processingStatus, statuses)),
-      )
+      .where(where)
       .orderBy(desc(financialEvents.createdAt))
-      .limit(200);
-    return { items };
+      .limit(pageSize)
+      .offset(offset);
+    return { items, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   async getOutboxEvent(id: string) {
@@ -409,10 +432,11 @@ export class FinanceService {
 
   /** Process a single event immediately (tests / ops). Prefer worker in production. */
   async processEventNow(eventId: string) {
+    const { tenantId } = RequestContext.requirePrincipal();
     const [event] = await this.db
       .select()
       .from(financialEvents)
-      .where(eq(financialEvents.id, eventId))
+      .where(and(eq(financialEvents.id, eventId), eq(financialEvents.tenantId, tenantId)))
       .limit(1);
     if (!event) throw new AppError('NOT_FOUND', 'Financial event not found', 404);
     const { journalId } = await processFinancialEventToJournal(this.db, event, event.actorUserId);
@@ -421,15 +445,22 @@ export class FinanceService {
 
   // ── Journals ──────────────────────────────────────────────
 
-  async listJournals() {
+  async listJournals(query?: { page?: string | number; pageSize?: string | number }) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
+    const where = eq(journals.tenantId, tenantId);
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(journals)
+      .where(where);
     const items = await this.db
       .select()
       .from(journals)
-      .where(eq(journals.tenantId, tenantId))
+      .where(where)
       .orderBy(desc(journals.createdAt))
-      .limit(200);
-    return { items };
+      .limit(pageSize)
+      .offset(offset);
+    return { items, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   async getJournal(id: string) {
@@ -545,7 +576,7 @@ export class FinanceService {
         reversedByJournalId: reversal!.id,
         updatedAt: new Date(),
       })
-      .where(eq(journals.id, id));
+      .where(and(eq(journals.id, id), eq(journals.tenantId, tenantId)));
 
     await this.audit.write({
       action: 'REVERSE',
@@ -587,16 +618,18 @@ export class FinanceService {
     const nameById = new Map(accounts.map((a) => [a.id, a.name]));
 
     const items = rows.map((r) => {
-      const debit = Number(r.totalDebit);
-      const credit = Number(r.totalCredit);
+      const scale = currencyScale(r.currencyCode);
+      const debitM = moneyFromDecimal(r.totalDebit || '0', r.currencyCode, scale);
+      const creditM = moneyFromDecimal(r.totalCredit || '0', r.currencyCode, scale);
+      const closing = moneySub(debitM, creditM);
       return {
         accountId: r.accountId,
         accountCode: r.accountCode,
         accountName: nameById.get(r.accountId) ?? r.accountCode,
-        openingBalance: '0.00',
-        debit: debit.toFixed(2),
-        credit: credit.toFixed(2),
-        closingBalance: (debit - credit).toFixed(2),
+        openingBalance: moneyToDecimalString(moneyZero(r.currencyCode, scale)),
+        debit: moneyToDecimalString(debitM),
+        credit: moneyToDecimalString(creditM),
+        closingBalance: moneyToDecimalString(closing),
         currencyCode: r.currencyCode,
       };
     });
@@ -629,37 +662,49 @@ export class FinanceService {
       .where(eq(chartOfAccounts.tenantId, tenantId));
     const nameById = new Map(accounts.map((a) => [a.id, a.name]));
 
-    let debitSum = 0;
-    let creditSum = 0;
+    const debitByCurrency = new Map<string, ReturnType<typeof moneyZero>>();
+    const creditByCurrency = new Map<string, ReturnType<typeof moneyZero>>();
     const items = rows.map((r) => {
-      debitSum += Number(r.totalDebit);
-      creditSum += Number(r.totalCredit);
-      const debit = Number(r.totalDebit);
-      const credit = Number(r.totalCredit);
+      const scale = currencyScale(r.currencyCode);
+      const debitM = moneyFromDecimal(r.totalDebit || '0', r.currencyCode, scale);
+      const creditM = moneyFromDecimal(r.totalCredit || '0', r.currencyCode, scale);
+      const prevDebit = debitByCurrency.get(r.currencyCode) ?? moneyZero(r.currencyCode, scale);
+      const prevCredit = creditByCurrency.get(r.currencyCode) ?? moneyZero(r.currencyCode, scale);
+      debitByCurrency.set(r.currencyCode, moneyAdd(prevDebit, debitM));
+      creditByCurrency.set(r.currencyCode, moneyAdd(prevCredit, creditM));
       return {
         accountId: r.accountId,
         accountCode: r.accountCode,
         accountName: nameById.get(r.accountId) ?? r.accountCode,
-        debit: debit.toFixed(2),
-        credit: credit.toFixed(2),
-        balance: (debit - credit).toFixed(2),
+        debit: moneyToDecimalString(debitM),
+        credit: moneyToDecimalString(creditM),
+        balance: moneyToDecimalString(moneySub(debitM, creditM)),
         currencyCode: r.currencyCode,
         totalDebit: r.totalDebit,
         totalCredit: r.totalCredit,
       };
     });
 
+    const primaryCurrency = rows[0]?.currencyCode ?? 'USD';
+    const debitSum = debitByCurrency.get(primaryCurrency) ?? moneyZero(primaryCurrency, currencyScale(primaryCurrency));
+    const creditSum =
+      creditByCurrency.get(primaryCurrency) ?? moneyZero(primaryCurrency, currencyScale(primaryCurrency));
+    const balanced =
+      debitByCurrency.size <= 1 &&
+      creditByCurrency.size <= 1 &&
+      moneyToDecimalString(debitSum) === moneyToDecimalString(creditSum);
+
     return {
+      currencyCode: primaryCurrency,
       items,
       totals: {
-        debit: debitSum.toFixed(2),
-        credit: creditSum.toFixed(2),
-        balanced: Math.abs(debitSum - creditSum) < 0.000001,
+        debit: moneyToDecimalString(debitSum),
+        credit: moneyToDecimalString(creditSum),
+        balanced,
       },
-      totalDebit: debitSum.toFixed(2),
-      totalCredit: creditSum.toFixed(2),
-      balanced: Math.abs(debitSum - creditSum) < 0.000001,
-      currencyCode: items[0]?.currencyCode ?? 'USD',
+      totalDebit: moneyToDecimalString(debitSum),
+      totalCredit: moneyToDecimalString(creditSum),
+      balanced,
     };
   }
 
@@ -693,9 +738,13 @@ export class FinanceService {
       )
       .orderBy(asc(journals.journalDate));
 
-    let running = 0;
+    const currencyCode = rows[0]?.currencyCode ?? account.currencyCode ?? 'USD';
+    const scale = currencyScale(currencyCode);
+    let running = moneyZero(currencyCode, scale);
     const lines = rows.map((r) => {
-      running += Number(r.debitAmount) - Number(r.creditAmount);
+      const debitM = moneyFromDecimal(r.debitAmount || '0', r.currencyCode, currencyScale(r.currencyCode));
+      const creditM = moneyFromDecimal(r.creditAmount || '0', r.currencyCode, currencyScale(r.currencyCode));
+      running = moneyAdd(running, moneySub(debitM, creditM));
       return {
         date: r.journalDate,
         journalId: r.journalId,
@@ -703,7 +752,7 @@ export class FinanceService {
         description: r.description,
         debit: r.debitAmount,
         credit: r.creditAmount,
-        runningBalance: running.toFixed(2),
+        runningBalance: moneyToDecimalString(running),
         currencyCode: r.currencyCode,
       };
     });
@@ -747,6 +796,8 @@ export class FinanceService {
       .from(payables)
       .where(and(eq(payables.tenantId, tenantId), eq(payables.status, 'OPEN')));
 
+    // Presentation KPIs mapped to seeded demo chart codes (finance-seed).
+    // Authoritative postings still use accounting_rules configuration — not these literals.
     const credit = (code: string) => byCode.get(code)?.totalCredit ?? '0';
     const debit = (code: string) => byCode.get(code)?.totalDebit ?? '0';
 
@@ -782,7 +833,7 @@ export class FinanceService {
       await tx
         .update(journalNumberSequences)
         .set({ lastSequence: next, yearKey, updatedAt: new Date() })
-        .where(eq(journalNumberSequences.id, seq.id));
+        .where(and(eq(journalNumberSequences.id, seq.id), eq(journalNumberSequences.tenantId, tenantId)));
       return formatJournalNumber(
         {
           prefix: seq.prefix,

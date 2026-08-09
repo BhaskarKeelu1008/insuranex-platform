@@ -234,7 +234,7 @@ export class ExperienceService {
       await this.db
         .update(translations)
         .set({ value: input.value, updatedBy: userId, updatedAt: new Date() })
-        .where(eq(translations.id, existing[0].id));
+        .where(and(eq(translations.id, existing[0].id), eq(translations.tenantId, tenantId)));
     } else {
       await this.db.insert(translations).values({
         tenantId,

@@ -34,8 +34,12 @@ export class CommissionController {
 
   @Get('transactions')
   @RequirePermissions('COMMISSION:VIEW')
-  listTransactions(@Query('policyId') policyId?: string) {
-    return this.commission.listTransactions(policyId);
+  listTransactions(
+    @Query('policyId') policyId?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.commission.listTransactions(policyId, { page, pageSize });
   }
 
   @Post('calculate')

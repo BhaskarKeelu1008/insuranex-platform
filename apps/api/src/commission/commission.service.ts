@@ -25,9 +25,19 @@ import {
   type Database,
 } from '@insuranex/database';
 import { AppError } from '@insuranex/shared';
-import { and, asc, desc, eq, gte, lte } from 'drizzle-orm';
+import {
+  currencyScale,
+  decimalIsNonZero,
+  moneyAbs,
+  moneyAdd,
+  moneyFromDecimal,
+  moneyToDecimalString,
+  moneyZero,
+} from '@insuranex/rating-engine';
+import { and, asc, desc, eq, gte, lte, sql } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
+import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import { FinanceService } from '../finance/finance.service';
@@ -107,7 +117,7 @@ export class CommissionService {
         publishedAt: new Date(),
         publishedBy: userId,
       })
-      .where(eq(commissionRuleVersions.id, draft.id));
+      .where(and(eq(commissionRuleVersions.id, draft.id), eq(commissionRuleVersions.tenantId, tenantId)));
     await this.db
       .update(commissionRules)
       .set({
@@ -116,7 +126,7 @@ export class CommissionService {
         updatedBy: userId,
         updatedAt: new Date(),
       })
-      .where(eq(commissionRules.id, id));
+      .where(and(eq(commissionRules.id, id), eq(commissionRules.tenantId, tenantId)));
     await this.audit.write({
       action: 'PUBLISH',
       resourceType: 'COMMISSION_RULE',
@@ -127,17 +137,27 @@ export class CommissionService {
     return this.listRules();
   }
 
-  async listTransactions(policyId?: string) {
+  async listTransactions(
+    policyId?: string,
+    query?: { page?: string | number; pageSize?: string | number },
+  ) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
     const filters = [eq(commissionTransactions.tenantId, tenantId)];
     if (policyId) filters.push(eq(commissionTransactions.policyId, policyId));
+    const where = and(...filters);
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(commissionTransactions)
+      .where(where);
     const items = await this.db
       .select()
       .from(commissionTransactions)
-      .where(and(...filters))
+      .where(where)
       .orderBy(desc(commissionTransactions.createdAt))
-      .limit(200);
-    return { items };
+      .limit(pageSize)
+      .offset(offset);
+    return { items, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   async listPayables() {
@@ -192,14 +212,17 @@ export class CommissionService {
         ),
       );
 
-    let earned = 0;
-    let adjustments = 0;
-    let reversals = 0;
+    const currencyCode = txs[0]?.currencyCode ?? 'USD';
+    const scale = currencyScale(currencyCode);
+    let earned = moneyZero(currencyCode, scale);
+    let adjustments = moneyZero(currencyCode, scale);
+    let reversals = moneyZero(currencyCode, scale);
     const lineItems = txs.map((t) => {
-      const amt = Number(t.commissionAmount);
-      if (t.transactionType === 'EARNED') earned += amt;
-      else if (t.transactionType === 'ADJUSTMENT') adjustments += amt;
-      else if (t.transactionType === 'REVERSAL' || t.transactionType === 'REFUND') reversals += amt;
+      const cc = t.currencyCode || currencyCode;
+      const amt = moneyFromDecimal(String(t.commissionAmount), cc, currencyScale(cc));
+      if (t.transactionType === 'EARNED') earned = moneyAdd(earned, amt);
+      else if (t.transactionType === 'ADJUSTMENT') adjustments = moneyAdd(adjustments, amt);
+      else if (t.transactionType === 'REVERSAL' || t.transactionType === 'REFUND') reversals = moneyAdd(reversals, amt);
       return {
         transactionId: t.id,
         policyId: t.policyId,
@@ -209,8 +232,7 @@ export class CommissionService {
         currencyCode: t.currencyCode,
       };
     });
-    const currencyCode = txs[0]?.currencyCode ?? 'USD';
-    const net = earned + adjustments + reversals;
+    const net = moneyAdd(moneyAdd(earned, adjustments), reversals);
     const [statement] = await this.db
       .insert(commissionStatements)
       .values({
@@ -220,10 +242,10 @@ export class CommissionService {
         periodStart,
         periodEnd,
         currencyCode,
-        totalEarned: earned.toFixed(2),
-        totalAdjustments: adjustments.toFixed(2),
-        totalReversals: reversals.toFixed(2),
-        netAmount: net.toFixed(2),
+        totalEarned: moneyToDecimalString(earned),
+        totalAdjustments: moneyToDecimalString(adjustments),
+        totalReversals: moneyToDecimalString(reversals),
+        netAmount: moneyToDecimalString(net),
         status: 'GENERATED',
         lineItems,
         createdBy: userId,
@@ -518,8 +540,10 @@ export class CommissionService {
           );
         }
 
-        const absAmount = String(Math.abs(Number(calc.commissionAmount)));
-        if (txType !== 'REVERSAL' && Number(calc.commissionAmount) !== 0) {
+        const absAmount = moneyToDecimalString(
+          moneyAbs(moneyFromDecimal(String(calc.commissionAmount), calc.currencyCode, currencyScale(calc.currencyCode))),
+        );
+        if (txType !== 'REVERSAL' && decimalIsNonZero(calc.commissionAmount, calc.currencyCode)) {
           await tx.insert(commissionPayables).values({
             tenantId,
             producerId: primaryId,
@@ -532,7 +556,7 @@ export class CommissionService {
         }
 
         // Phase 14 — durable commission finance outbox event (same TX)
-        if (dto.autoPostFinance !== false && Number(calc.commissionAmount) !== 0) {
+        if (dto.autoPostFinance !== false && decimalIsNonZero(calc.commissionAmount, calc.currencyCode)) {
           const eventType =
             txType === 'REVERSAL'
               ? 'COMMISSION_REVERSED'
@@ -541,7 +565,7 @@ export class CommissionService {
                 : 'COMMISSION_EARNED';
           const amount =
             txType === 'REVERSAL'
-              ? String(Math.abs(Number(calc.commissionAmount)))
+              ? absAmount
               : calc.commissionAmount;
           await this.finance.enqueueEventInternal({
             tenantId,
@@ -618,7 +642,15 @@ export class CommissionService {
         ),
       )
       .orderBy(asc(commissionTransactions.createdAt));
-    const total = items.reduce((s, t) => s + Number(t.commissionAmount), 0);
+    const currencyCode = policy.currencyCode;
+    const scale = currencyScale(currencyCode);
+    let total = moneyZero(currencyCode, scale);
+    for (const t of items) {
+      total = moneyAdd(
+        total,
+        moneyFromDecimal(String(t.commissionAmount), t.currencyCode || currencyCode, currencyScale(t.currencyCode || currencyCode)),
+      );
+    }
     return {
       policy: {
         id: policy.id,
@@ -631,7 +663,7 @@ export class CommissionService {
         currencyCode: policy.currencyCode,
       },
       transactions: items,
-      totalCommission: total.toFixed(2),
+      totalCommission: moneyToDecimalString(total),
     };
   }
 }

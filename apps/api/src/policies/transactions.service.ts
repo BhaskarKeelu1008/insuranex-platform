@@ -13,6 +13,7 @@ import {
   type PolicyTransactionStatus,
 } from '@insuranex/policy-transaction-engine';
 import type { PricingConfig } from '@insuranex/rating-engine';
+import { decimalIsNegative, decimalIsNonZero } from '@insuranex/rating-engine';
 import type { BusinessRuleDefinition } from '@insuranex/rule-engine';
 import {
   policies,
@@ -256,11 +257,16 @@ export class PolicyTransactionsService {
           updatedBy: userId,
           updatedAt: new Date(),
         })
-        .where(eq(policyTransactions.id, tx.id));
+        .where(and(eq(policyTransactions.id, tx.id), eq(policyTransactions.tenantId, tenantId)));
 
       await dbTx
         .delete(policyTransactionChanges)
-        .where(eq(policyTransactionChanges.transactionId, tx.id));
+        .where(
+          and(
+            eq(policyTransactionChanges.transactionId, tx.id),
+            eq(policyTransactionChanges.tenantId, tenantId),
+          ),
+        );
       if (changes.length) {
         await dbTx.insert(policyTransactionChanges).values(
           changes.map((c, i) => ({
@@ -320,7 +326,7 @@ export class PolicyTransactionsService {
     await this.db
       .update(policyTransactions)
       .set({ status: 'VALIDATED', updatedBy: userId, updatedAt: new Date() })
-      .where(eq(policyTransactions.id, tx.id));
+      .where(and(eq(policyTransactions.id, tx.id), eq(policyTransactions.tenantId, tenantId)));
 
     await this.audit.write({
       action: 'VALIDATE',
@@ -357,7 +363,7 @@ export class PolicyTransactionsService {
         updatedBy: userId,
         updatedAt: new Date(),
       })
-      .where(eq(policyTransactions.id, tx.id));
+      .where(and(eq(policyTransactions.id, tx.id), eq(policyTransactions.tenantId, tenantId)));
 
     if (next === 'APPROVAL_PENDING') {
       await this.db.insert(policyTransactionApprovals).values({
@@ -385,7 +391,7 @@ export class PolicyTransactionsService {
     await this.db
       .update(policyTransactions)
       .set({ status: 'CANCELLED', updatedBy: userId, updatedAt: new Date() })
-      .where(eq(policyTransactions.id, tx.id));
+      .where(and(eq(policyTransactions.id, tx.id), eq(policyTransactions.tenantId, tenantId)));
     await this.audit.write({
       action: 'CANCEL',
       resourceType: 'POLICY_TRANSACTION',
@@ -570,14 +576,15 @@ export class PolicyTransactionsService {
             updatedBy: userId,
             updatedAt: new Date(),
           })
-          .where(eq(policyTransactions.id, tx.id));
+          .where(and(eq(policyTransactions.id, tx.id), eq(policyTransactions.tenantId, tenantId)));
 
         // Phase 14 — durable premium adjustment outbox event (same TX as endorsement)
         const adjustment = impact.premiumAdjustment ?? '0';
-        if (Number(adjustment) !== 0) {
+        const currencyCode = assembled.policy.currencyCode;
+        if (decimalIsNonZero(adjustment, currencyCode)) {
           const eventType =
-            type.transactionKind === 'CANCELLATION' || Number(adjustment) < 0
-              ? Number(adjustment) < 0
+            type.transactionKind === 'CANCELLATION' || decimalIsNegative(adjustment, currencyCode)
+              ? decimalIsNegative(adjustment, currencyCode)
                 ? 'PREMIUM_ADJUSTED'
                 : 'PREMIUM_REFUNDED'
               : 'PREMIUM_ADJUSTED';
@@ -589,7 +596,7 @@ export class PolicyTransactionsService {
               eventType: eventType === 'PREMIUM_REFUNDED' ? 'PREMIUM_ADJUSTED' : eventType,
               sourceModule: 'POLICY_TRANSACTION',
               sourceId: tx.id,
-              currencyCode: assembled.policy.currencyCode,
+              currencyCode,
               amount: adjustment,
               adjustment,
               idempotencyKey: `PREMIUM_ADJUSTED:POLICY_TRANSACTION:${tx.id}`,
@@ -646,7 +653,7 @@ export class PolicyTransactionsService {
             autoPostFinance: true,
           },
         });
-      } else if (Number(adjustment) !== 0) {
+      } else if (decimalIsNonZero(adjustment, assembled.policy.currencyCode)) {
         await this.commission.calculateInternal({
           tenantId,
           userId,
@@ -692,7 +699,7 @@ export class PolicyTransactionsService {
     await this.db
       .update(policyTransactions)
       .set({ status: decision, updatedBy: userId, updatedAt: new Date() })
-      .where(eq(policyTransactions.id, tx.id));
+      .where(and(eq(policyTransactions.id, tx.id), eq(policyTransactions.tenantId, tenantId)));
     await this.db
       .update(policyTransactionApprovals)
       .set({
@@ -704,6 +711,7 @@ export class PolicyTransactionsService {
       .where(
         and(
           eq(policyTransactionApprovals.transactionId, tx.id),
+          eq(policyTransactionApprovals.tenantId, tenantId),
           eq(policyTransactionApprovals.status, 'PENDING'),
         ),
       );

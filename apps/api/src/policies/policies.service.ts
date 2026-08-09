@@ -29,10 +29,12 @@ import {
   type Database,
 } from '@insuranex/database';
 import { AppError } from '@insuranex/shared';
-import { and, asc, desc, eq, ilike } from 'drizzle-orm';
+import { decimalIsNonZero } from '@insuranex/rating-engine';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import path from 'node:path';
 
 import { AuditService } from '../audit/audit.service';
+import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { CommissionService } from '../commission/commission.service';
 import { DATABASE } from '../database/database.tokens';
@@ -65,34 +67,50 @@ export class PoliciesService {
     this.renderer = new TextScheduleRenderer();
   }
 
-  async listPolicies(query?: { q?: string; status?: string; productId?: string }) {
+  async listPolicies(query?: {
+    q?: string;
+    status?: string;
+    productId?: string;
+    page?: string | number;
+    pageSize?: string | number;
+  }) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
     const filters = [eq(policies.tenantId, tenantId)];
     if (query?.status) filters.push(eq(policies.status, query.status as typeof policies.$inferSelect.status));
     if (query?.productId) filters.push(eq(policies.productId, query.productId));
 
-    let items = await this.db
-      .select()
-      .from(policies)
-      .where(and(...filters))
-      .orderBy(desc(policies.createdAt));
-
+    const where = and(...filters);
     if (query?.q?.trim()) {
-      const q = query.q.trim().toLowerCase();
-      const quoteRows = await this.db
-        .select({ id: quotes.id, quoteNumber: quotes.quoteNumber })
-        .from(quotes)
-        .where(and(eq(quotes.tenantId, tenantId), ilike(quotes.quoteNumber, `%${query.q.trim()}%`)));
-      const quoteIds = new Set(quoteRows.map((r) => r.id));
-      items = items.filter(
+      const needle = query.q.trim().toLowerCase();
+      const all = await this.db
+        .select()
+        .from(policies)
+        .where(where)
+        .orderBy(desc(policies.createdAt));
+      const items = all.filter(
         (p) =>
-          p.policyNumber.toLowerCase().includes(q) ||
-          p.customerDisplayName.toLowerCase().includes(q) ||
-          quoteIds.has(p.quoteId),
+          p.policyNumber?.toLowerCase().includes(needle) ||
+          (p.customerDisplayName ?? '').toLowerCase().includes(needle),
       );
+      return {
+        items: items.slice(offset, offset + pageSize),
+        meta: buildPageMeta(page, pageSize, items.length),
+      };
     }
 
-    return { items };
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(policies)
+      .where(where);
+    const pageItems = await this.db
+      .select()
+      .from(policies)
+      .where(where)
+      .orderBy(desc(policies.createdAt))
+      .limit(pageSize)
+      .offset(offset);
+    return { items: pageItems, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   async getPolicy(id: string) {
@@ -152,8 +170,10 @@ export class PoliciesService {
     const mandatoryMissing = assembled.covers.filter((c) => c.mandatory && !c.selected).length;
     const selectedCovers = assembled.covers.filter((c) => c.selected);
     const hasPremium =
-      Number(quote.totalPayable) > 0 ||
-      assembled.premiumComponents.some((c) => c.componentType !== 'TOTAL' && Number(c.amount) !== 0);
+      decimalIsNonZero(quote.totalPayable, quote.currencyCode) ||
+      assembled.premiumComponents.some(
+        (c) => c.componentType !== 'TOTAL' && decimalIsNonZero(c.amount, c.currencyCode || quote.currencyCode),
+      );
 
     const eligibility = evaluateIssuanceEligibility({
       quoteStatus: quote.status,
@@ -699,6 +719,7 @@ export class PoliciesService {
       .select()
       .from(policyNumberSequences)
       .where(eq(policyNumberSequences.tenantId, tenantId))
+      .for('update')
       .limit(1);
 
     if (!seq) {
@@ -714,12 +735,17 @@ export class PoliciesService {
         })
         .returning();
       seq = created!;
+      [seq] = await tx
+        .select()
+        .from(policyNumberSequences)
+        .where(eq(policyNumberSequences.id, seq.id))
+        .for('update')
+        .limit(1);
     }
 
-    // Lock-friendly increment using UPDATE … RETURNING pattern via read-modify-write in transaction
-    let next = seq.lastSequence + 1;
-    let yearKey = seq.yearKey;
-    if (seq.includeYear && seq.yearKey !== year) {
+    let next = seq!.lastSequence + 1;
+    let yearKey = seq!.yearKey;
+    if (seq!.includeYear && seq!.yearKey !== year) {
       next = 1;
       yearKey = year;
     }
@@ -727,16 +753,16 @@ export class PoliciesService {
     await tx
       .update(policyNumberSequences)
       .set({ lastSequence: next, yearKey, updatedAt: new Date() })
-      .where(eq(policyNumberSequences.id, seq.id));
+      .where(and(eq(policyNumberSequences.id, seq!.id), eq(policyNumberSequences.tenantId, tenantId)));
 
     return formatPolicyNumber(
       {
-        prefix: seq.prefix,
-        includeYear: seq.includeYear,
-        padding: seq.padding,
+        prefix: seq!.prefix,
+        includeYear: seq!.includeYear,
+        padding: seq!.padding,
         lastSequence: next,
         yearKey,
-        channelCode: seq.channelCode,
+        channelCode: seq!.channelCode,
       },
       next,
       year,

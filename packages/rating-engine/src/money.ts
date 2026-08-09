@@ -114,3 +114,39 @@ export function moneyMulRate(money: Money, rate: string, rounding: RoundingMode 
   }
   return { ...money, minor: result };
 }
+
+/** ISO-4217 minor-unit scale used across InsuraNex engines. */
+export function currencyScale(currencyCode: string, override?: number): number {
+  if (typeof override === 'number') return override;
+  const zero = new Set(['VND', 'JPY', 'KRW']);
+  return zero.has(currencyCode.toUpperCase()) ? 0 : 2;
+}
+
+export function moneyIsZero(money: Money): boolean {
+  return money.minor === 0n;
+}
+
+/** Compare two money values: -1 / 0 / 1. */
+export function moneyCmp(a: Money, b: Money): number {
+  assertSameCurrency(a, b);
+  if (a.minor < b.minor) return -1;
+  if (a.minor > b.minor) return 1;
+  return 0;
+}
+
+/** Absolute value of a money amount. */
+export function moneyAbs(money: Money): Money {
+  return { ...money, minor: money.minor < 0n ? -money.minor : money.minor };
+}
+
+/** True when decimal amount is non-zero for the currency. */
+export function decimalIsNonZero(amount: string | number | null | undefined, currencyCode: string): boolean {
+  if (amount == null || amount === '') return false;
+  return !moneyIsZero(moneyFromDecimal(String(amount), currencyCode, currencyScale(currencyCode)));
+}
+
+/** True when decimal amount is strictly negative for the currency. */
+export function decimalIsNegative(amount: string | number | null | undefined, currencyCode: string): boolean {
+  if (amount == null || amount === '') return false;
+  return moneyFromDecimal(String(amount), currencyCode, currencyScale(currencyCode)).minor < 0n;
+}

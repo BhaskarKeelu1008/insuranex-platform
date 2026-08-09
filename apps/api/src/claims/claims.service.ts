@@ -32,11 +32,13 @@ import {
   reinsuranceAllocations,
   type Database,
 } from '@insuranex/database';
+import { decimalIsNonZero } from '@insuranex/rating-engine';
 import { AppError } from '@insuranex/shared';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import path from 'node:path';
 
 import { AuditService } from '../audit/audit.service';
+import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import { FinanceService } from '../finance/finance.service';
@@ -65,14 +67,22 @@ export class ClaimsService {
     this.storage = new LocalDevelopmentStorage(root);
   }
 
-  async listClaims() {
+  async listClaims(query?: { page?: string | number; pageSize?: string | number }) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
+    const where = eq(claims.tenantId, tenantId);
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(claims)
+      .where(where);
     const items = await this.db
       .select()
       .from(claims)
-      .where(eq(claims.tenantId, tenantId))
-      .orderBy(desc(claims.createdAt));
-    return { items };
+      .where(where)
+      .orderBy(desc(claims.createdAt))
+      .limit(pageSize)
+      .offset(offset);
+    return { items, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   async getClaim(id: string) {
@@ -379,7 +389,7 @@ export class ClaimsService {
         }
 
         // Phase 14 — durable claim reserve outbox event (same TX as FNOL)
-        if (Number(dto.estimatedLoss) !== 0) {
+        if (decimalIsNonZero(dto.estimatedLoss, policy.currencyCode)) {
           await this.finance.enqueueEventInternal({
             tenantId,
             userId,
@@ -593,7 +603,7 @@ export class ClaimsService {
         metadata: { oldAmount: reserve.currentAmount, newAmount: dto.amount, adjustment: adj.adjustment },
       });
 
-      if (Number(adj.adjustment) !== 0) {
+      if (decimalIsNonZero(adj.adjustment, claim.currencyCode)) {
         await this.finance.enqueueEventInternal({
           tenantId,
           userId,
@@ -830,6 +840,7 @@ export class ClaimsService {
       .select()
       .from(claimNumberSequences)
       .where(eq(claimNumberSequences.tenantId, tenantId))
+      .for('update')
       .limit(1);
     if (!seq) {
       [seq] = await tx
@@ -843,6 +854,14 @@ export class ClaimsService {
           yearKey: year,
         })
         .returning();
+      if (seq) {
+        [seq] = await tx
+          .select()
+          .from(claimNumberSequences)
+          .where(eq(claimNumberSequences.id, seq.id))
+          .for('update')
+          .limit(1);
+      }
     }
     if (!seq) throw new AppError('INTERNAL', 'Failed to allocate claim number', 500);
 
@@ -855,7 +874,7 @@ export class ClaimsService {
     await tx
       .update(claimNumberSequences)
       .set({ lastSequence: next, yearKey, updatedAt: new Date() })
-      .where(eq(claimNumberSequences.id, seq.id));
+      .where(and(eq(claimNumberSequences.id, seq.id), eq(claimNumberSequences.tenantId, tenantId)));
 
     return formatClaimNumber(
       {

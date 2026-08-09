@@ -543,7 +543,7 @@ export class ConfigurationService {
         ...(typeof payload.label === 'string' ? { label: payload.label } : {}),
         updatedAt: new Date(),
       })
-      .where(eq(fieldDefinitions.id, field.id));
+      .where(and(eq(fieldDefinitions.id, field.id), eq(fieldDefinitions.tenantId, tenantId)));
   }
 
   private async replaceDependencies(

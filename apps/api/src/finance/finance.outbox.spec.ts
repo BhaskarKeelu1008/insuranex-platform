@@ -75,10 +75,17 @@ describe('Phase 14 financial outbox', () => {
     const config = loadOutboxRetryConfig({
       FINANCE_OUTBOX_MAX_ATTEMPTS: '3',
       FINANCE_OUTBOX_BACKOFF_MS: '1,1,1',
-      FINANCE_OUTBOX_BATCH_SIZE: '5',
+      FINANCE_OUTBOX_BATCH_SIZE: '50',
     });
-    const claimed = await claimFinancialEvents(db, { workerId: 'test-worker-a', config });
-    const target = claimed.find((e) => e.id === enqueued.event.id);
+    let target = (
+      await claimFinancialEvents(db, { workerId: 'test-worker-a', config })
+    ).find((e) => e.id === enqueued.event.id);
+    // Drain older PENDING backlog if present (parallel test suites / leftover seed traffic).
+    for (let i = 0; !target && i < 20; i++) {
+      target = (
+        await claimFinancialEvents(db, { workerId: `test-worker-a-${i}`, config })
+      ).find((e) => e.id === enqueued.event.id);
+    }
     expect(target).toBeTruthy();
 
     await markFinancialEventFailure(db, {
@@ -101,8 +108,14 @@ describe('Phase 14 financial outbox', () => {
       .set({ availableAt: new Date(), processingStatus: 'PENDING' })
       .where(eq(financialEvents.id, enqueued.event.id));
 
-    const claimed2 = await claimFinancialEvents(db, { workerId: 'test-worker-b', config });
-    const target2 = claimed2.find((e) => e.id === enqueued.event.id);
+    let target2 = (
+      await claimFinancialEvents(db, { workerId: 'test-worker-b', config })
+    ).find((e) => e.id === enqueued.event.id);
+    for (let i = 0; !target2 && i < 20; i++) {
+      target2 = (
+        await claimFinancialEvents(db, { workerId: `test-worker-b-${i}`, config })
+      ).find((e) => e.id === enqueued.event.id);
+    }
     expect(target2).toBeTruthy();
 
     const { journalId } = await processFinancialEventToJournal(db, target2!, null);

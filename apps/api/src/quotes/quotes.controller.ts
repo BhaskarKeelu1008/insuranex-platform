@@ -18,8 +18,8 @@ export class QuotesController {
 
   @Get()
   @RequirePermissions('QUOTE:VIEW')
-  list() {
-    return this.quotes.listQuotes();
+  list(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.quotes.listQuotes({ page, pageSize });
   }
 
   @Get('runtime')

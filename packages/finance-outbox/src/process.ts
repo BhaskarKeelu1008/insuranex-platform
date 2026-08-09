@@ -51,7 +51,7 @@ async function allocateJournalNumber(db: Database, tenantId: string): Promise<st
     await tx
       .update(journalNumberSequences)
       .set({ lastSequence: next, yearKey, updatedAt: new Date() })
-      .where(eq(journalNumberSequences.id, seq.id));
+      .where(and(eq(journalNumberSequences.id, seq.id), eq(journalNumberSequences.tenantId, tenantId)));
     return formatJournalNumber(
       {
         prefix: seq.prefix,
@@ -88,7 +88,7 @@ export async function processFinancialEventToJournal(
         errorCode: null,
         errorMessage: null,
       })
-      .where(eq(financialEvents.id, event.id));
+      .where(and(eq(financialEvents.id, event.id), eq(financialEvents.tenantId, event.tenantId)));
     return { journalId: event.journalId };
   }
 
@@ -96,7 +96,7 @@ export async function processFinancialEventToJournal(
   const [fresh] = await db
     .select()
     .from(financialEvents)
-    .where(eq(financialEvents.id, event.id))
+    .where(and(eq(financialEvents.id, event.id), eq(financialEvents.tenantId, event.tenantId)))
     .limit(1);
   if (fresh?.journalId) {
     await db
@@ -109,7 +109,7 @@ export async function processFinancialEventToJournal(
         processedAt: fresh.processedAt ?? new Date(),
         updatedAt: new Date(),
       })
-      .where(eq(financialEvents.id, event.id));
+      .where(and(eq(financialEvents.id, event.id), eq(financialEvents.tenantId, event.tenantId)));
     return { journalId: fresh.journalId };
   }
 
@@ -305,7 +305,7 @@ export async function processFinancialEventToJournal(
       errorCode: null,
       errorMessage: null,
     })
-    .where(eq(financialEvents.id, event.id));
+    .where(and(eq(financialEvents.id, event.id), eq(financialEvents.tenantId, event.tenantId)));
 
   await db.insert(auditLogs).values({
     tenantId,
@@ -352,7 +352,7 @@ export async function markFinancialEventFailure(
         errorMessage: classified.message.slice(0, 2000),
         updatedAt: now,
       })
-      .where(eq(financialEvents.id, args.event.id));
+      .where(and(eq(financialEvents.id, args.event.id), eq(financialEvents.tenantId, args.event.tenantId)));
 
     await db.insert(auditLogs).values({
       tenantId: args.event.tenantId,
@@ -383,7 +383,7 @@ export async function markFinancialEventFailure(
       errorMessage: classified.message.slice(0, 2000),
       updatedAt: now,
     })
-    .where(eq(financialEvents.id, args.event.id));
+    .where(and(eq(financialEvents.id, args.event.id), eq(financialEvents.tenantId, args.event.tenantId)));
 
   await db.insert(auditLogs).values({
     tenantId: args.event.tenantId,

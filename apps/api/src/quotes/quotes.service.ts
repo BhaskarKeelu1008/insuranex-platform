@@ -36,6 +36,7 @@ import { AppError } from '@insuranex/shared';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
+import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import { InsuranceService } from '../insurance/insurance.service';
@@ -53,14 +54,22 @@ export class QuotesService {
     private readonly insurance: InsuranceService,
   ) {}
 
-  async listQuotes() {
+  async listQuotes(query?: { page?: string | number; pageSize?: string | number }) {
     const { tenantId } = RequestContext.requirePrincipal();
+    const { page, pageSize, offset } = parsePageParams(query ?? {});
+    const where = eq(quotes.tenantId, tenantId);
+    const [countRow] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(quotes)
+      .where(where);
     const items = await this.db
       .select()
       .from(quotes)
-      .where(eq(quotes.tenantId, tenantId))
-      .orderBy(desc(quotes.createdAt));
-    return { items };
+      .where(where)
+      .orderBy(desc(quotes.createdAt))
+      .limit(pageSize)
+      .offset(offset);
+    return { items, meta: buildPageMeta(page, pageSize, countRow?.total ?? 0) };
   }
 
   async getQuote(id: string) {
@@ -456,8 +465,17 @@ export class QuotesService {
     }
 
     await this.db.transaction(async (tx) => {
-      await tx.delete(quotePremiumComponents).where(eq(quotePremiumComponents.quoteVersionId, version.id));
-      await tx.delete(quoteRuleResults).where(eq(quoteRuleResults.quoteVersionId, version.id));
+      await tx
+        .delete(quotePremiumComponents)
+        .where(
+          and(
+            eq(quotePremiumComponents.quoteVersionId, version.id),
+            eq(quotePremiumComponents.tenantId, tenantId),
+          ),
+        );
+      await tx
+        .delete(quoteRuleResults)
+        .where(and(eq(quoteRuleResults.quoteVersionId, version.id), eq(quoteRuleResults.tenantId, tenantId)));
 
       if (pricing.components.length) {
         await tx.insert(quotePremiumComponents).values(
@@ -566,7 +584,7 @@ export class QuotesService {
     await this.db
       .update(quoteVersions)
       .set({ status: next })
-      .where(eq(quoteVersions.id, version.id));
+      .where(and(eq(quoteVersions.id, version.id), eq(quoteVersions.tenantId, tenantId)));
 
     await this.db.insert(quoteApprovals).values({
       tenantId,
@@ -624,7 +642,10 @@ export class QuotesService {
         .update(quotes)
         .set({ status: decision, updatedBy: userId, updatedAt: new Date() })
         .where(and(eq(quotes.id, id), eq(quotes.tenantId, tenantId)));
-      await tx.update(quoteVersions).set({ status: decision }).where(eq(quoteVersions.id, version.id));
+      await tx
+        .update(quoteVersions)
+        .set({ status: decision })
+        .where(and(eq(quoteVersions.id, version.id), eq(quoteVersions.tenantId, tenantId)));
       await tx
         .update(quoteApprovals)
         .set({
@@ -1062,6 +1083,7 @@ export class QuotesService {
         .select()
         .from(quoteNumberSequences)
         .where(eq(quoteNumberSequences.tenantId, tenantId))
+        .for('update')
         .limit(1);
 
       if (!seq) {
@@ -1077,11 +1099,18 @@ export class QuotesService {
           })
           .returning();
         seq = created!;
+        // Re-lock after insert for concurrent creators
+        [seq] = await tx
+          .select()
+          .from(quoteNumberSequences)
+          .where(eq(quoteNumberSequences.id, seq.id))
+          .for('update')
+          .limit(1);
       }
 
-      let next = seq.lastSequence + 1;
-      let yearKey = seq.yearKey;
-      if (seq.includeYear && seq.yearKey !== year) {
+      let next = seq!.lastSequence + 1;
+      let yearKey = seq!.yearKey;
+      if (seq!.includeYear && seq!.yearKey !== year) {
         next = 1;
         yearKey = year;
       }
@@ -1089,13 +1118,13 @@ export class QuotesService {
       await tx
         .update(quoteNumberSequences)
         .set({ lastSequence: next, yearKey, updatedAt: new Date() })
-        .where(eq(quoteNumberSequences.id, seq.id));
+        .where(and(eq(quoteNumberSequences.id, seq!.id), eq(quoteNumberSequences.tenantId, tenantId)));
 
       return formatQuoteNumber(
         {
-          prefix: seq.prefix,
-          includeYear: seq.includeYear,
-          padding: seq.padding,
+          prefix: seq!.prefix,
+          includeYear: seq!.includeYear,
+          padding: seq!.padding,
           lastSequence: next,
           yearKey,
         },

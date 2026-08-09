@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { configurationVersions } from './config';
+import { producers } from './distribution';
 import { tenants, users } from './iam';
 import { insuranceLobs, insuranceProducts, insuranceSubClasses } from './insurance';
 
@@ -156,8 +157,10 @@ export const quotes = pgTable(
     status: quoteStatusEnum('status').notNull().default('DRAFT'),
     channel: quoteChannelEnum('channel').notNull().default('DIRECT'),
     /** Phase 13 — producer attribution (snapshot also retained on convert/issue). */
-    producerId: uuid('producer_id'),
-    servicingProducerId: uuid('servicing_producer_id'),
+    producerId: uuid('producer_id').references(() => producers.id, { onDelete: 'set null' }),
+    servicingProducerId: uuid('servicing_producer_id').references(() => producers.id, {
+      onDelete: 'set null',
+    }),
     distributionChannelCode: text('distribution_channel_code'),
     quoteDate: timestamp('quote_date', { withTimezone: true }).notNull().defaultNow(),
     effectiveDate: timestamp('effective_date', { withTimezone: true }),
@@ -180,6 +183,8 @@ export const quotes = pgTable(
     uniqueIndex('quotes_tenant_number_uidx').on(table.tenantId, table.quoteNumber),
     index('quotes_tenant_status_idx').on(table.tenantId, table.status),
     index('quotes_tenant_product_idx').on(table.tenantId, table.productId),
+    index('quotes_tenant_producer_idx').on(table.tenantId, table.producerId),
+    index('quotes_tenant_created_idx').on(table.tenantId, table.createdAt),
   ],
 );
 

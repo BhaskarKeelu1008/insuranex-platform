@@ -17,6 +17,14 @@ import {
   type TreatyVersionConfig,
 } from '@insuranex/reinsurance-engine';
 import {
+  currencyScale,
+  moneyAdd,
+  moneyFromDecimal,
+  moneyIsZero,
+  moneyToDecimalString,
+  moneyZero,
+} from '@insuranex/rating-engine';
+import {
   policies,
   policyCovers,
   policyRisks,
@@ -335,7 +343,12 @@ export class ReinsuranceService {
       if (participants) {
         await tx
           .delete(reinsuranceParticipants)
-          .where(eq(reinsuranceParticipants.treatyVersionId, versionId));
+          .where(
+            and(
+              eq(reinsuranceParticipants.treatyVersionId, versionId),
+              eq(reinsuranceParticipants.tenantId, tenantId),
+            ),
+          );
         if (participants.length) {
           await tx.insert(reinsuranceParticipants).values(
             participants.map((p, i) => ({
@@ -392,7 +405,7 @@ export class ReinsuranceService {
           updatedBy: userId,
           updatedAt: new Date(),
         })
-        .where(eq(reinsuranceTreatyVersions.id, versionId));
+        .where(and(eq(reinsuranceTreatyVersions.id, versionId), eq(reinsuranceTreatyVersions.tenantId, tenantId)));
     });
 
     await this.audit.write({
@@ -547,8 +560,15 @@ export class ReinsuranceService {
           });
         }
 
-        const totalCeded = allocations.reduce((sum, a) => sum + Number(a.cededPremium || 0), 0);
-        if (totalCeded > 0) {
+        const scale = currencyScale(policy.currencyCode);
+        let totalCededMoney = moneyZero(policy.currencyCode, scale);
+        for (const a of allocations) {
+          totalCededMoney = moneyAdd(
+            totalCededMoney,
+            moneyFromDecimal(a.cededPremium || '0', policy.currencyCode, scale),
+          );
+        }
+        if (!moneyIsZero(totalCededMoney)) {
           await this.finance.enqueueEventInternal({
             tenantId,
             userId,
@@ -558,7 +578,7 @@ export class ReinsuranceService {
               sourceModule: 'REINSURANCE',
               sourceId: executionKey,
               currencyCode: policy.currencyCode,
-              amount: totalCeded.toFixed(2),
+              amount: moneyToDecimalString(totalCededMoney),
               idempotencyKey: `REINSURANCE_PREMIUM_CEDED:REINSURANCE:${executionKey}`,
               metadata: {
                 policyId,

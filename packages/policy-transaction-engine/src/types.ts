@@ -1,4 +1,4 @@
-import { calculatePremium, type PricingConfig, type PricingResult } from '@insuranex/rating-engine';
+import { calculatePremium, currencyScale, moneyFromDecimal, moneySub, moneyToDecimalString, type PricingConfig, type PricingResult } from '@insuranex/rating-engine';
 import { evaluateRules, type BusinessRuleDefinition, type RuleExecutionResult } from '@insuranex/rule-engine';
 
 export type PolicyTransactionKind = 'ENDORSEMENT' | 'CANCELLATION' | 'REINSTATEMENT' | 'CORRECTION';
@@ -219,9 +219,17 @@ export function recalculatePremiumImpact(input: RecalculatePremiumInput): Recalc
     tariffCode: rules.tariffCode,
   });
 
-  const previous = Number(input.previousTotalPayable || 0);
-  const next = Number(pricing.totalPayable || 0);
-  const adjustment = (next - previous).toFixed(2);
+  const previous = moneyFromDecimal(
+    input.previousTotalPayable || '0',
+    input.currencyCode,
+    currencyScale(input.currencyCode),
+  );
+  const next = moneyFromDecimal(
+    pricing.totalPayable || '0',
+    input.currencyCode,
+    currencyScale(input.currencyCode),
+  );
+  const adjustment = moneyToDecimalString(moneySub(next, previous));
 
   return {
     pricing,

@@ -20,8 +20,10 @@ export class PoliciesController {
     @Query('q') q?: string,
     @Query('status') status?: string,
     @Query('productId') productId?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
   ) {
-    return this.policies.listPolicies({ q, status, productId });
+    return this.policies.listPolicies({ q, status, productId, page, pageSize });
   }
 
   @Get(':id')

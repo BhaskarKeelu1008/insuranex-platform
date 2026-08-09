@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 
 import { RequirePermissions } from '../common/auth.decorators';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -26,8 +26,8 @@ export class ClaimsController {
 
   @Get()
   @RequirePermissions('CLAIM:VIEW')
-  list() {
-    return this.claims.listClaims();
+  list(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.claims.listClaims({ page, pageSize });
   }
 
   @Post('fnol')

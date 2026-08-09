@@ -3,7 +3,9 @@
  * Deterministic money via rating-engine. No product-specific commission code.
  */
 import {
+  currencyScale,
   moneyAdd,
+  moneyCmp,
   moneyFromDecimal,
   moneyMulRate,
   moneySub,
@@ -129,34 +131,63 @@ export function resolveCommissionBasisAmount(
 export function selectTier(args: {
   basisAmount: string;
   tiers: NonNullable<CommissionRuleDefinition['tiers']>;
+  currencyCode?: string;
 }): NonNullable<CommissionRuleDefinition['tiers']>[number] | null {
-  const amount = Number(args.basisAmount);
-  const sorted = [...args.tiers].sort((a, b) => Number(a.minAmount) - Number(b.minAmount));
+  const currencyCode = args.currencyCode ?? 'USD';
+  const scale = currencyScale(currencyCode);
+  const amount = moneyFromDecimal(args.basisAmount, currencyCode, scale);
+  const sorted = [...args.tiers].sort((a, b) =>
+    moneyCmp(
+      moneyFromDecimal(a.minAmount, currencyCode, scale),
+      moneyFromDecimal(b.minAmount, currencyCode, scale),
+    ),
+  );
   for (const tier of sorted) {
-    const min = Number(tier.minAmount);
-    const max = tier.maxAmount != null && tier.maxAmount !== '' ? Number(tier.maxAmount) : null;
-    if (amount >= min && (max == null || amount <= max)) return tier;
+    const min = moneyFromDecimal(tier.minAmount, currencyCode, scale);
+    const max =
+      tier.maxAmount != null && tier.maxAmount !== ''
+        ? moneyFromDecimal(tier.maxAmount, currencyCode, scale)
+        : null;
+    if (moneyCmp(amount, min) >= 0 && (max == null || moneyCmp(amount, max) <= 0)) return tier;
   }
-  // Above last tier: use last open-ended tier if any
   const open = [...sorted].reverse().find((t) => t.maxAmount == null || t.maxAmount === '');
   return open ?? null;
 }
 
-export function assertSplitTotals(splits: Array<{ shareRate: string }>, tolerance = 0.000001): void {
+export function assertSplitTotals(splits: Array<{ shareRate: string }>, tolerance = '0.000001'): void {
   if (!splits.length) return;
-  const total = splits.reduce((s, x) => s + Number(x.shareRate), 0);
-  if (Math.abs(total - 1) > tolerance && Math.abs(total - 100) > tolerance) {
-    // Accept either fraction (1.0) or percentage (100)
-    if (!(Math.abs(total - 1) <= tolerance || Math.abs(total - 100) <= tolerance)) {
-      throw new Error('COMMISSION_SPLIT_INVALID');
-    }
+  const toMicro = (rate: string): bigint => {
+    const normalized = normalizeShareRate(rate.trim());
+    const [w = '0', f = ''] = normalized.split('.');
+    return BigInt(w || '0') * 100_000_000n + BigInt((f + '00000000').slice(0, 8));
+  };
+  const total = splits.reduce((s, x) => s + toMicro(x.shareRate), 0n);
+  const one = 100_000_000n;
+  const hundred = 100n * one;
+  const [tw = '0', tf = ''] = tolerance.split('.');
+  const tol = BigInt(tw || '0') * 100_000_000n + BigInt((tf + '00000000').slice(0, 8));
+  const near = (target: bigint) => {
+    const d = total > target ? total - target : target - total;
+    return d <= tol;
+  };
+  if (!near(one) && !near(hundred)) {
+    throw new Error('COMMISSION_SPLIT_INVALID');
   }
 }
 
 function normalizeShareRate(rate: string): string {
-  const n = Number(rate);
-  if (n > 1) return (n / 100).toFixed(8);
-  return rate;
+  const trimmed = rate.trim();
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return trimmed;
+  const [w = '0', f = ''] = trimmed.split('.');
+  const micro = BigInt(w) * 100_000_000n + BigInt((f + '00000000').slice(0, 8));
+  // Values > 1 are treated as percentages (e.g. 50 → 0.50)
+  if (micro > 100_000_000n) {
+    const asFraction = micro / 100n;
+    const whole = asFraction / 100_000_000n;
+    const rem = asFraction % 100_000_000n;
+    return `${whole.toString()}.${rem.toString().padStart(8, '0')}`;
+  }
+  return trimmed;
 }
 
 export function buildCommissionIdempotencyKey(parts: {
@@ -201,7 +232,11 @@ export function calculateCommission(args: {
   let tierUsed: unknown = null;
   if (basis !== 'FIXED_AMOUNT') {
     if (args.definition.tiers?.length) {
-      const tier = selectTier({ basisAmount, tiers: args.definition.tiers });
+      const tier = selectTier({
+        basisAmount,
+        tiers: args.definition.tiers,
+        currencyCode,
+      });
       if (!tier) throw new Error('COMMISSION_TIER_NOT_FOUND');
       tierUsed = tier;
       if (tier.fixedAmount) {
@@ -223,7 +258,17 @@ export function calculateCommission(args: {
   }
 
   if (args.definition.maxTotalRate && rate) {
-    if (Number(rate) > Number(args.definition.maxTotalRate)) {
+    const rateMicro = (() => {
+      const n = normalizeShareRate(rate);
+      const [w = '0', f = ''] = n.split('.');
+      return BigInt(w || '0') * 100_000_000n + BigInt((f + '00000000').slice(0, 8));
+    })();
+    const maxMicro = (() => {
+      const n = normalizeShareRate(args.definition.maxTotalRate);
+      const [w = '0', f = ''] = n.split('.');
+      return BigInt(w || '0') * 100_000_000n + BigInt((f + '00000000').slice(0, 8));
+    })();
+    if (rateMicro > maxMicro) {
       throw new Error('COMMISSION_RATE_EXCEEDS_MAX');
     }
   }

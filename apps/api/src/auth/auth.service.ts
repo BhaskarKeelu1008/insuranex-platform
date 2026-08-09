@@ -19,10 +19,14 @@ import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { DATABASE } from '../database/database.tokens';
 import { RequestContext } from '../common/request-context';
+import {
+  checkRateLimit,
+  clearRateLimit,
+  loadLoginRateLimitConfig,
+  recordRateLimitFailure,
+} from '../common/rate-limit';
 import type { LoginDto } from './auth.dto';
 import type { AccessTokenPayload } from './auth.guard';
-
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
 @Injectable()
 export class AuthService {
@@ -33,7 +37,9 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    this.assertNotRateLimited(`${dto.tenantCode}:${dto.email}`.toLowerCase());
+    const rateKey = `${dto.tenantCode}:${dto.email}`.toLowerCase();
+    const rateConfig = loadLoginRateLimitConfig();
+    await checkRateLimit(rateKey, rateConfig);
 
     const [tenant] = await this.db
       .select()
@@ -59,7 +65,7 @@ export class AuthService {
       .limit(1);
 
     if (!user) {
-      this.recordFailedAttempt(`${dto.tenantCode}:${dto.email}`.toLowerCase());
+      await recordRateLimitFailure(rateKey, rateConfig);
       await this.audit.write({
         action: 'LOGIN_FAILURE',
         resourceType: 'AUTH',
@@ -84,7 +90,7 @@ export class AuthService {
 
     const valid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!valid) {
-      this.recordFailedAttempt(`${dto.tenantCode}:${dto.email}`.toLowerCase());
+      await recordRateLimitFailure(rateKey, rateConfig);
       await this.audit.write({
         action: 'LOGIN_FAILURE',
         resourceType: 'AUTH',
@@ -110,7 +116,7 @@ export class AuthService {
       .set({ lastLoginAt: new Date(), updatedAt: new Date() })
       .where(and(eq(users.id, user.id), eq(users.tenantId, user.tenantId)));
 
-    loginAttempts.delete(`${dto.tenantCode}:${dto.email}`.toLowerCase());
+    await clearRateLimit(rateKey, rateConfig);
 
     await this.audit.write({
       action: 'LOGIN_SUCCESS',
@@ -209,29 +215,5 @@ export class AuthService {
       return Number(raw.slice(0, -1)) * 60;
     }
     return Number(raw) || 28800;
-  }
-
-  private assertNotRateLimited(key: string): void {
-    const entry = loginAttempts.get(key);
-    if (!entry) {
-      return;
-    }
-    if (Date.now() > entry.resetAt) {
-      loginAttempts.delete(key);
-      return;
-    }
-    if (entry.count >= 10) {
-      throw new AppError('TOO_MANY_ATTEMPTS', 'Too many login attempts. Try again later.', 429);
-    }
-  }
-
-  private recordFailedAttempt(key: string): void {
-    const now = Date.now();
-    const entry = loginAttempts.get(key);
-    if (!entry || now > entry.resetAt) {
-      loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60_000 });
-      return;
-    }
-    entry.count += 1;
   }
 }

@@ -87,14 +87,18 @@ export class FinanceController {
 
   @Get('events')
   @RequirePermissions('FINANCE:VIEW')
-  listEvents() {
-    return this.finance.listEvents();
+  listEvents(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.finance.listEvents({ page, pageSize });
   }
 
   @Get('outbox')
   @RequirePermissions('OUTBOX:VIEW')
-  listOutbox(@Query('status') status?: string) {
-    return this.finance.listOutboxEvents(status);
+  listOutbox(
+    @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.finance.listOutboxEvents(status, { page, pageSize });
   }
 
   @Get('outbox/:id')
@@ -117,8 +121,8 @@ export class FinanceController {
 
   @Get('journals')
   @RequirePermissions('FINANCE:VIEW')
-  listJournals() {
-    return this.finance.listJournals();
+  listJournals(@Query('page') page?: string, @Query('pageSize') pageSize?: string) {
+    return this.finance.listJournals({ page, pageSize });
   }
 
   @Get('journals/:id')

@@ -92,6 +92,13 @@
       "when": 1786310000000,
       "tag": "0012_phase14_financial_outbox",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1786320000000,
+      "tag": "0013_phase15_platform_hardening",
+      "breakpoints": true
     }
   ]
 }

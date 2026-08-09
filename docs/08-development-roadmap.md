@@ -128,21 +128,31 @@ Upload → extract → map → draft; confidence UI; never auto-publish.
 
 Model gateway; agent catalog; tool registry; authz+audit on tools; copilots in Studio/ops.
 
-### Phase 14 — WhatsApp / Omnichannel
+### Phase 14 — Reliable Financial Outbox
 
-Adapters; conversation sessions; same tools/engines as web.
+Transactional financial outbox on `financial_events`; worker processing; retry/DEAD/replay; financial idempotency.
 
-### Phase 15 — Migration / Integrations
+### Phase 15 — Platform Hardening
 
-Migration Studio; webhooks; credential refs; event fan-out.
+Money safety; sequence concurrency; tenant mutation audit; producer FK/index; CORS allowlist; Redis login rate limit; pagination; Idempotency-Key; audit read API; index hardening. **No new insurance domains.**
 
-### Phase 16 — Security Hardening
+### Phase 16 — Security Hardening (deferred / future)
 
-Threat model, rate limits, RLS decision, secret scanning, AI abuse controls.
+Threat model, optional RLS decision, secret scanning, AI abuse controls — **not started in this phase.**
 
 ### Phase 17 — Production Readiness
 
 Metrics/tracing/logging, backup/restore drills, performance baselines, runbooks, compliance checklist.
+
+<!-- Historical roadmap labels below retained for reference; actual delivery order uses Phase 14 outbox then Phase 15 hardening above. -->
+
+### (Roadmap archive) WhatsApp / Omnichannel
+
+Adapters; conversation sessions; same tools/engines as web. **Not started.**
+
+### (Roadmap archive) Migration / Integrations
+
+Migration Studio; webhooks; credential refs; event fan-out. **Not started.**
 
 ---
 

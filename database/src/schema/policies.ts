@@ -13,6 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { configurationVersions } from './config';
+import { producers } from './distribution';
 import { tenants, users } from './iam';
 import { insuranceLobs, insuranceProducts, insuranceSubClasses } from './insurance';
 import { customers, quotes, quoteVersions } from './quotes';
@@ -97,8 +98,10 @@ export const policies = pgTable(
     currencyCode: text('currency_code').notNull(),
     status: policyStatusEnum('status').notNull().default('PENDING_ISSUANCE'),
     /** Phase 13 — immutable distribution attribution at issuance (also in snapshot). */
-    producerId: uuid('producer_id'),
-    servicingProducerId: uuid('servicing_producer_id'),
+    producerId: uuid('producer_id').references(() => producers.id, { onDelete: 'set null' }),
+    servicingProducerId: uuid('servicing_producer_id').references(() => producers.id, {
+      onDelete: 'set null',
+    }),
     distributionChannelCode: text('distribution_channel_code'),
     producerCode: text('producer_code'),
     producerSnapshot: jsonb('producer_snapshot').$type<Record<string, unknown>>().notNull().default({}),
@@ -124,6 +127,8 @@ export const policies = pgTable(
     index('policies_tenant_status_idx').on(table.tenantId, table.status),
     index('policies_tenant_quote_idx').on(table.tenantId, table.quoteId),
     index('policies_tenant_customer_idx').on(table.tenantId, table.customerDisplayName),
+    index('policies_tenant_producer_idx').on(table.tenantId, table.producerId),
+    index('policies_tenant_created_idx').on(table.tenantId, table.createdAt),
   ],
 );
 

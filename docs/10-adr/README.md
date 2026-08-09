@@ -14,5 +14,6 @@ Architecture Decision Records for InsuraNex.
 | [008](./008-tenant-isolation.md) | Tenant isolation (app-level first; RLS later) | Accepted |
 | [009](./009-translation-storage.md) | Translation storage | Accepted |
 | [010](./010-transactional-outbox.md) | Transactional outbox for financial events | Accepted |
+| [011](./011-platform-hardening.md) | Platform hardening (money, tenant, CORS, rate limit) | Accepted |
 
 New ADRs must be numbered monotonically and linked here.

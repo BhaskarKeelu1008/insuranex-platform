@@ -35,6 +35,13 @@ import {
   type Database,
 } from '@insuranex/database';
 import { AppError } from '@insuranex/shared';
+import {
+  currencyScale,
+  moneyAdd,
+  moneyFromDecimal,
+  moneyToDecimalString,
+  moneyZero,
+} from '@insuranex/rating-engine';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
@@ -117,10 +124,16 @@ export class SettlementsService {
       claimedAmount;
     const recoveryAmount =
       dto.recoveryAmount ??
-      recoveries.reduce((acc, r) => {
-        const n = Number(r.expectedAmount);
-        return String(Number(acc) + (Number.isFinite(n) ? n : 0));
-      }, '0');
+      (() => {
+        let sum = moneyZero(claim.currencyCode, currencyScale(claim.currencyCode));
+        for (const r of recoveries) {
+          sum = moneyAdd(
+            sum,
+            moneyFromDecimal(String(r.expectedAmount ?? '0'), claim.currencyCode, currencyScale(claim.currencyCode)),
+          );
+        }
+        return moneyToDecimalString(sum);
+      })();
     const salvageAmount = dto.salvageAmount ?? salvageRows[0]?.estimatedValue ?? null;
 
     const calc = calculateSettlement({
@@ -284,7 +297,7 @@ export class SettlementsService {
     const [updated] = await this.db
       .update(settlementVersions)
       .set({ status: 'APPROVAL_PENDING', updatedAt: new Date() })
-      .where(eq(settlementVersions.id, settlementId))
+      .where(and(eq(settlementVersions.id, settlementId), eq(settlementVersions.tenantId, tenantId)))
       .returning();
     await this.db.insert(settlementApprovals).values({
       tenantId,
@@ -495,6 +508,7 @@ export class SettlementsService {
         .where(
           and(
             eq(settlementVersions.id, settlement.id),
+            eq(settlementVersions.tenantId, tenantId),
             eq(settlementVersions.paymentLockVersion, locked.paymentLockVersion),
           ),
         )
@@ -822,7 +836,7 @@ export class SettlementsService {
 
   async closureEligibility(claimId: string) {
     const { tenantId } = RequestContext.requirePrincipal();
-    await this.requireClaim(tenantId, claimId);
+    const claim = await this.requireClaim(tenantId, claimId);
     const settlements = await this.db
       .select()
       .from(settlementVersions)
@@ -839,7 +853,14 @@ export class SettlementsService {
 
     const outstanding = settlements
       .filter((s) => !['CANCELLED', 'REJECTED'].includes(s.status))
-      .reduce((acc, s) => acc + BigInt(Math.round(Number(s.outstandingAmount) * 100)), 0n);
+      .reduce((acc, s) => {
+        const m = moneyFromDecimal(
+          String(s.outstandingAmount ?? '0'),
+          claim.currencyCode,
+          currencyScale(claim.currencyCode),
+        );
+        return acc + m.minor;
+      }, 0n);
 
     return evaluateClaimClosureEligibility({
       settlementStatuses: settlements.map((s) => s.status as SettlementStatus),
@@ -890,6 +911,7 @@ export class SettlementsService {
       .select()
       .from(paymentNumberSequences)
       .where(eq(paymentNumberSequences.tenantId, tenantId))
+      .for('update')
       .limit(1);
     if (!seq) {
       throw new AppError('INTERNAL', 'Payment number sequence not seeded', 500);
@@ -903,7 +925,7 @@ export class SettlementsService {
     await tx
       .update(paymentNumberSequences)
       .set({ lastSequence: next, yearKey, updatedAt: new Date() })
-      .where(eq(paymentNumberSequences.id, seq.id));
+      .where(and(eq(paymentNumberSequences.id, seq.id), eq(paymentNumberSequences.tenantId, tenantId)));
     return formatPaymentNumber(
       {
         prefix: seq.prefix,
