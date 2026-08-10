@@ -121,6 +121,7 @@ function mapJobRow(row: Record<string, unknown>): ClaimedDocumentJob {
     errorCode: row.error_code == null ? null : String(row.error_code),
     errorMessage: row.error_message == null ? null : String(row.error_message),
     requestedBy: row.requested_by == null ? null : String(row.requested_by),
+    correlationId: row.correlation_id == null ? null : String(row.correlation_id),
     contextSnapshot: (row.context_snapshot as Record<string, unknown>) ?? {},
     createdAt: new Date(String(row.created_at)),
     updatedAt: new Date(String(row.updated_at)),

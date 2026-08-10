@@ -114,34 +114,60 @@ export async function processDocumentGenerationJob(
     body: rendered.body,
   });
 
-  const [doc] = await db
-    .insert(documents)
-    .values({
-      tenantId: job.tenantId,
-      documentTypeCode: job.documentTypeCode,
-      documentNumber,
-      sourceType: job.sourceType,
-      sourceId: job.sourceId,
-      sourceVersionId: job.sourceVersionId,
-      templateId: version.templateId,
-      templateVersionId: version.id,
-      locale,
-      fileName: stored.fileName,
-      mimeType: stored.contentType,
-      storageKey: stored.storageKey,
-      checksum: stored.checksum,
-      sizeBytes: stored.sizeBytes,
-      status: 'READY',
-      generationKey: job.generationKey,
-      metadata: { templateVersionNumber: version.versionNumber, jobId: job.id },
-      createdBy: job.requestedBy,
-    })
-    .returning();
+  let docId: string;
+  try {
+    const [doc] = await db
+      .insert(documents)
+      .values({
+        tenantId: job.tenantId,
+        documentTypeCode: job.documentTypeCode,
+        documentNumber,
+        sourceType: job.sourceType,
+        sourceId: job.sourceId,
+        sourceVersionId: job.sourceVersionId,
+        templateId: version.templateId,
+        templateVersionId: version.id,
+        locale,
+        fileName: stored.fileName,
+        mimeType: stored.contentType,
+        storageKey: stored.storageKey,
+        checksum: stored.checksum,
+        sizeBytes: stored.sizeBytes,
+        status: 'READY',
+        generationKey: job.generationKey,
+        metadata: { templateVersionNumber: version.versionNumber, jobId: job.id },
+        createdBy: job.requestedBy,
+      })
+      .returning();
+    docId = doc!.id;
+  } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
+      const raced = await findDocumentByGenerationKey(db, {
+        tenantId: job.tenantId,
+        generationKey: job.generationKey,
+      });
+      if (raced) {
+        await db
+          .update(documentGenerationJobs)
+          .set({
+            status: 'COMPLETED',
+            documentId: raced.id,
+            processedAt: new Date(),
+            lockedAt: null,
+            lockedBy: null,
+            updatedAt: new Date(),
+          })
+          .where(and(eq(documentGenerationJobs.id, job.id), eq(documentGenerationJobs.tenantId, job.tenantId)));
+        return { documentId: raced.id };
+      }
+    }
+    throw err;
+  }
 
   if (job.regenerateOfDocumentId) {
     await db
       .update(documents)
-      .set({ status: 'SUPERSEDED', supersededByDocumentId: doc!.id })
+      .set({ status: 'SUPERSEDED', supersededByDocumentId: docId })
       .where(and(eq(documents.id, job.regenerateOfDocumentId), eq(documents.tenantId, job.tenantId)));
   }
 
@@ -162,7 +188,7 @@ export async function processDocumentGenerationJob(
         contentType: stored.contentType,
         checksum: stored.checksum,
         fileName: stored.fileName,
-        metadata: { documentId: doc!.id, fromDocumentEngine: true },
+        metadata: { documentId: docId, fromDocumentEngine: true },
         generatedBy: job.requestedBy,
       });
     } catch {
@@ -174,7 +200,7 @@ export async function processDocumentGenerationJob(
     .update(documentGenerationJobs)
     .set({
       status: 'COMPLETED',
-      documentId: doc!.id,
+      documentId: docId,
       processedAt: new Date(),
       lockedAt: null,
       lockedBy: null,
@@ -182,5 +208,5 @@ export async function processDocumentGenerationJob(
     })
     .where(and(eq(documentGenerationJobs.id, job.id), eq(documentGenerationJobs.tenantId, job.tenantId)));
 
-  return { documentId: doc!.id };
+  return { documentId: docId };
 }

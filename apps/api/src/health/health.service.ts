@@ -27,17 +27,26 @@ export class HealthService {
   async getReadiness(): Promise<ReadinessResponse> {
     const databaseUrl = process.env.DATABASE_URL;
     const redisUrl = process.env.REDIS_URL;
+    const nodeEnv = (process.env.NODE_ENV ?? 'development').toLowerCase();
+    const requireDeps = nodeEnv === 'production' || nodeEnv === 'uat';
 
     const database = databaseUrl
       ? (await checkDatabaseConnectivity(databaseUrl))
         ? 'up'
         : 'down'
-      : 'skipped';
+      : requireDeps
+        ? 'down'
+        : 'skipped';
 
-    const redis = redisUrl ? ((await this.checkRedisConnectivity(redisUrl)) ? 'up' : 'down') : 'skipped';
+    const redis = redisUrl
+      ? (await this.checkRedisConnectivity(redisUrl))
+        ? 'up'
+        : 'down'
+      : requireDeps
+        ? 'down'
+        : 'skipped';
 
-    const status =
-      database === 'down' || redis === 'down' ? 'degraded' : 'ok';
+    const status = database === 'down' || redis === 'down' ? 'degraded' : 'ok';
 
     return {
       status,

@@ -25,7 +25,9 @@
     "db:generate": "pnpm --filter @insuranex/database generate",
     "db:migrate": "pnpm --filter @insuranex/database migrate",
     "db:seed": "pnpm --filter @insuranex/api seed",
-    "docs:install-chrome": "pnpm --filter @insuranex/document-engine exec puppeteer browsers install chrome"
+    "docs:install-chrome": "pnpm --filter @insuranex/document-engine exec puppeteer browsers install chrome",
+    "acceptance:phase20": "pnpm --filter @insuranex/api exec tsx src/seed/phase20-acceptance.ts",
+    "acceptance:phase19": "pnpm --filter @insuranex/api exec tsx src/seed/phase19-acceptance.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

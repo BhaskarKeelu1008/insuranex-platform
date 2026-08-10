@@ -34,6 +34,11 @@ export class AuditService {
 
   async write(input: AuditWriteInput): Promise<void> {
     const ctx = RequestContext.tryGet();
+    const metadata = sanitizeMetadata({
+      ...(input.metadata ?? {}),
+      ...(ctx?.correlationId ? { correlationId: ctx.correlationId } : {}),
+      ...(ctx?.requestId ? { requestId: ctx.requestId } : {}),
+    });
     await this.db.insert(auditLogs).values({
       tenantId: input.tenantId ?? ctx?.principal?.tenantId ?? null,
       actorUserId: input.actorUserId ?? ctx?.principal?.userId ?? null,
@@ -41,7 +46,7 @@ export class AuditService {
       resourceType: input.resourceType,
       resourceId: input.resourceId ?? null,
       result: input.result,
-      metadata: input.metadata ?? {},
+      metadata,
       ipAddress: ctx?.ipAddress ?? null,
       userAgent: ctx?.userAgent ?? null,
     });

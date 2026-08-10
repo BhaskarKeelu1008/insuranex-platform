@@ -127,6 +127,13 @@
       "when": 1786360000000,
       "tag": "0017_phase19_tenant_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1786370000000,
+      "tag": "0018_phase20_observability",
+      "breakpoints": true
     }
   ]
 }

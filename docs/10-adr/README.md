@@ -17,5 +17,8 @@ Architecture Decision Records for InsuraNex.
 | [011](./011-platform-hardening.md) | Platform hardening (money, tenant, CORS, rate limit) | Accepted |
 | [012](./012-document-engine.md) | Production document engine + template CMS | Accepted |
 | [013](./013-workflow-engine.md) | Generic configuration-driven workflow engine | Accepted |
+| [014](./014-notification-engine.md) | Notification engine | Accepted |
+| [015](./015-tenant-onboarding.md) | Tenant onboarding orchestration layer | Accepted |
+| [016](./016-observability.md) | Observability package (structured JSON logs) | Accepted |
 
 New ADRs must be numbered monotonically and linked here.

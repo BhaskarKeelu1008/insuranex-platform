@@ -577,6 +577,8 @@ export class DocumentsService {
         db,
       }));
 
+    // Sync path locks immediately so the worker cannot claim the same job mid-render.
+    const syncNow = args.dto.sync ? new Date() : null;
     const [job] = await db
       .insert(documentGenerationJobs)
       .values({
@@ -589,8 +591,12 @@ export class DocumentsService {
         regenerateOfDocumentId: args.regenerateOfDocumentId ?? null,
         templateVersionId: templateVersion.id,
         generationKey,
-        status: 'PENDING',
+        status: args.dto.sync ? 'PROCESSING' : 'PENDING',
+        attemptCount: args.dto.sync ? 1 : 0,
+        lockedAt: syncNow,
+        lockedBy: args.dto.sync ? 'api-sync' : null,
         requestedBy: args.userId ?? null,
+        correlationId: RequestContext.tryGet()?.correlationId ?? null,
         contextSnapshot,
       })
       .returning();
@@ -629,26 +635,25 @@ export class DocumentsService {
 
   /** Worker entry — process a claimed job within tenant boundary. */
   async processClaimedJob(job: typeof documentGenerationJobs.$inferSelect) {
-    if (job.documentId) {
-      const existing = await findDocumentByGenerationKey(this.db, {
-        tenantId: job.tenantId,
-        generationKey: job.generationKey,
-      });
-      if (existing) {
-        await this.db
-          .update(documentGenerationJobs)
-          .set({
-            status: 'COMPLETED',
-            processedAt: new Date(),
-            lockedAt: null,
-            lockedBy: null,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(eq(documentGenerationJobs.id, job.id), eq(documentGenerationJobs.tenantId, job.tenantId)),
-          );
-        return existing;
-      }
+    const existingByKey = await findDocumentByGenerationKey(this.db, {
+      tenantId: job.tenantId,
+      generationKey: job.generationKey,
+    });
+    if (existingByKey) {
+      await this.db
+        .update(documentGenerationJobs)
+        .set({
+          status: 'COMPLETED',
+          documentId: existingByKey.id,
+          processedAt: new Date(),
+          lockedAt: null,
+          lockedBy: null,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(eq(documentGenerationJobs.id, job.id), eq(documentGenerationJobs.tenantId, job.tenantId)),
+        );
+      return existingByKey;
     }
 
     const loaded = job.templateVersionId
@@ -718,37 +723,66 @@ export class DocumentsService {
       body: rendered.body,
     });
 
-    const [doc] = await this.db
-      .insert(documents)
-      .values({
-        tenantId: job.tenantId,
-        documentTypeCode: job.documentTypeCode,
-        documentNumber,
-        sourceType: job.sourceType,
-        sourceId: job.sourceId,
-        sourceVersionId: job.sourceVersionId,
-        templateId: version.templateId,
-        templateVersionId: version.id,
-        locale,
-        fileName: stored.fileName,
-        mimeType: stored.contentType,
-        storageKey: stored.storageKey,
-        checksum: stored.checksum,
-        sizeBytes: stored.sizeBytes,
-        status: 'READY',
-        generationKey: job.generationKey,
-        metadata: {
-          templateVersionNumber: version.versionNumber,
-          jobId: job.id,
-        },
-        createdBy: job.requestedBy,
-      })
-      .returning();
+    let doc: typeof documents.$inferSelect;
+    try {
+      const [inserted] = await this.db
+        .insert(documents)
+        .values({
+          tenantId: job.tenantId,
+          documentTypeCode: job.documentTypeCode,
+          documentNumber,
+          sourceType: job.sourceType,
+          sourceId: job.sourceId,
+          sourceVersionId: job.sourceVersionId,
+          templateId: version.templateId,
+          templateVersionId: version.id,
+          locale,
+          fileName: stored.fileName,
+          mimeType: stored.contentType,
+          storageKey: stored.storageKey,
+          checksum: stored.checksum,
+          sizeBytes: stored.sizeBytes,
+          status: 'READY',
+          generationKey: job.generationKey,
+          metadata: {
+            templateVersionNumber: version.versionNumber,
+            jobId: job.id,
+          },
+          createdBy: job.requestedBy,
+        })
+        .returning();
+      doc = inserted!;
+    } catch (err) {
+      // Concurrent worker/API completion — treat unique generation_key as success.
+      if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === '23505') {
+        const raced = await findDocumentByGenerationKey(this.db, {
+          tenantId: job.tenantId,
+          generationKey: job.generationKey,
+        });
+        if (raced) {
+          await this.db
+            .update(documentGenerationJobs)
+            .set({
+              status: 'COMPLETED',
+              documentId: raced.id,
+              processedAt: new Date(),
+              lockedAt: null,
+              lockedBy: null,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(eq(documentGenerationJobs.id, job.id), eq(documentGenerationJobs.tenantId, job.tenantId)),
+            );
+          return raced;
+        }
+      }
+      throw err;
+    }
 
     if (job.regenerateOfDocumentId) {
       await this.db
         .update(documents)
-        .set({ status: 'SUPERSEDED', supersededByDocumentId: doc!.id })
+        .set({ status: 'SUPERSEDED', supersededByDocumentId: doc.id })
         .where(
           and(eq(documents.id, job.regenerateOfDocumentId), eq(documents.tenantId, job.tenantId)),
         );
@@ -771,7 +805,7 @@ export class DocumentsService {
           contentType: stored.contentType,
           checksum: stored.checksum,
           fileName: stored.fileName,
-          metadata: { documentId: doc!.id, fromDocumentEngine: true },
+          metadata: { documentId: doc.id, fromDocumentEngine: true },
           generatedBy: job.requestedBy,
         });
       } catch {
@@ -783,7 +817,7 @@ export class DocumentsService {
       .update(documentGenerationJobs)
       .set({
         status: 'COMPLETED',
-        documentId: doc!.id,
+        documentId: doc.id,
         processedAt: new Date(),
         lockedAt: null,
         lockedBy: null,
@@ -794,7 +828,7 @@ export class DocumentsService {
     await this.audit.write({
       action: 'GENERATE',
       resourceType: 'DOCUMENT',
-      resourceId: doc!.id,
+      resourceId: doc.id,
       result: 'SUCCESS',
       tenantId: job.tenantId,
       actorUserId: job.requestedBy,
@@ -812,13 +846,13 @@ export class DocumentsService {
           eventCode: 'DOCUMENT_GENERATED',
           resourceType: job.sourceType,
           resourceId: job.sourceId,
-          idempotencyKey: `DOCUMENT_GENERATED:${doc!.id}`,
+          idempotencyKey: `DOCUMENT_GENERATED:${doc.id}`,
           createdBy: job.requestedBy,
           context: {
             ownerUserId: job.requestedBy,
             recipientUserId: job.requestedBy,
             document: {
-              id: doc!.id,
+              id: doc.id,
               documentNumber,
               typeCode: job.documentTypeCode,
             },
@@ -828,7 +862,7 @@ export class DocumentsService {
               eventCode: 'DOCUMENT_GENERATED',
             },
             action: { label: 'View documents', routeKey: 'document.detail' },
-            route: { key: 'document.detail', params: { resourceId: doc!.id } },
+            route: { key: 'document.detail', params: { resourceId: doc.id } },
           },
         });
       } catch {
@@ -836,7 +870,7 @@ export class DocumentsService {
       }
     }
 
-    return doc!;
+    return doc;
   }
 
   // ── Internals ─────────────────────────────────────────────
