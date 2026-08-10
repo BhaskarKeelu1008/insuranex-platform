@@ -1,5 +1,6 @@
 import {
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
@@ -10,7 +11,13 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-export const tenantStatusEnum = pgEnum('tenant_status', ['ACTIVE', 'SUSPENDED', 'INACTIVE']);
+export const tenantStatusEnum = pgEnum('tenant_status', [
+  'PROVISIONING',
+  'ACTIVE',
+  'SUSPENDED',
+  'INACTIVE',
+  'DEACTIVATED',
+]);
 export const userStatusEnum = pgEnum('user_status', ['ACTIVE', 'INVITED', 'SUSPENDED', 'INACTIVE']);
 export const roleStatusEnum = pgEnum('role_status', ['ACTIVE', 'INACTIVE']);
 
@@ -21,10 +28,27 @@ export const tenants = pgTable(
     code: text('code').notNull(),
     name: text('name').notNull(),
     status: tenantStatusEnum('status').notNull().default('ACTIVE'),
+    /** Display / legal profile — extensible without country-specific hard-coding. */
+    displayName: text('display_name'),
+    legalName: text('legal_name'),
+    registrationNumber: text('registration_number'),
+    contactEmail: text('contact_email'),
+    contactPhone: text('contact_phone'),
+    countryCode: text('country_code'),
+    address: text('address'),
+    website: text('website'),
+    /** Optimistic lock for activation / suspension concurrency. */
+    versionNumber: integer('version_number').notNull().default(1),
+    activatedAt: timestamp('activated_at', { withTimezone: true }),
+    suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+    deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex('tenants_code_uidx').on(table.code)],
+  (table) => [
+    uniqueIndex('tenants_code_uidx').on(table.code),
+    index('tenants_status_idx').on(table.status),
+  ],
 );
 
 export const permissions = pgTable(

@@ -39,6 +39,7 @@ import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
+import { assertTenantCanTransact } from '../common/tenant-lifecycle';
 import { DATABASE } from '../database/database.tokens';
 import { InsuranceService } from '../insurance/insurance.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -124,6 +125,7 @@ export class QuotesService {
 
   async createQuote(dto: CreateQuoteDto) {
     const { tenantId, userId } = RequestContext.requirePrincipal();
+    await assertTenantCanTransact(this.db, tenantId);
     const product = await this.findProduct(tenantId, dto.productId);
     const published = await this.requirePublishedVersion(tenantId, product.configurationItemId);
     const snapshot = await this.resolveProductSnapshot(product.id, published);

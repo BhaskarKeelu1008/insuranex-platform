@@ -209,6 +209,41 @@ export const PHASE18_PERMISSIONS = [
   { resource: 'NOTIFICATION', action: 'PREFERENCE_MANAGE', description: 'Manage own notification preferences' },
 ] as const;
 
+/** Phase 19 — tenant onboarding / SaaS administration (extends Phase 2 TENANT:VIEW/EDIT) */
+export const PHASE19_PERMISSIONS = [
+  { resource: 'TENANT', action: 'CREATE', description: 'Create tenants (platform admin)' },
+  { resource: 'TENANT', action: 'ACTIVATE', description: 'Activate tenants' },
+  { resource: 'TENANT', action: 'SUSPEND', description: 'Suspend tenants' },
+  { resource: 'TENANT', action: 'DEACTIVATE', description: 'Deactivate tenants' },
+  { resource: 'ONBOARDING', action: 'VIEW', description: 'View tenant onboarding' },
+  { resource: 'ONBOARDING', action: 'EDIT', description: 'Edit onboarding progress' },
+  { resource: 'ONBOARDING', action: 'COMPLETE', description: 'Complete onboarding' },
+  { resource: 'ONBOARDING', action: 'OVERRIDE', description: 'Override / skip required onboarding steps' },
+  { resource: 'TENANT_TEMPLATE', action: 'VIEW', description: 'View onboarding templates' },
+  { resource: 'TENANT_TEMPLATE', action: 'CREATE', description: 'Create onboarding templates' },
+  { resource: 'TENANT_TEMPLATE', action: 'CLONE', description: 'Clone configuration / templates' },
+  { resource: 'TENANT_TEMPLATE', action: 'IMPORT', description: 'Import configuration packages' },
+  { resource: 'TENANT_TEMPLATE', action: 'EXPORT', description: 'Export configuration packages' },
+  { resource: 'TENANT_CONFIGURATION', action: 'VIEW', description: 'View tenant configuration packages' },
+  { resource: 'TENANT_CONFIGURATION', action: 'EDIT', description: 'Edit tenant configuration packages' },
+] as const;
+
+/**
+ * Permissions reserved for the platform operator tenant.
+ * Regular TENANT_ADMIN must not receive these (prevents cross-tenant escape).
+ */
+export const PLATFORM_ONLY_PERMISSION_KEYS = new Set([
+  'TENANT:CREATE',
+  'TENANT:ACTIVATE',
+  'TENANT:SUSPEND',
+  'TENANT:DEACTIVATE',
+  'ONBOARDING:OVERRIDE',
+  'TENANT_TEMPLATE:CREATE',
+  'TENANT_TEMPLATE:CLONE',
+  'TENANT_TEMPLATE:IMPORT',
+  'TENANT_TEMPLATE:EXPORT',
+]);
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -226,6 +261,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE16_PERMISSIONS,
   ...PHASE17_PERMISSIONS,
   ...PHASE18_PERMISSIONS,
+  ...PHASE19_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

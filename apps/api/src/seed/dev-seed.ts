@@ -46,6 +46,11 @@ import { seedTenantDistribution } from './distribution-seed';
 import { seedTenantDocuments } from './document-seed';
 import { seedTenantWorkflows } from './workflow-seed';
 import { seedTenantNotifications } from './notification-seed';
+import {
+  filterTenantAdminPermissions,
+  seedPhase19Onboarding,
+  seedPlatformOperator,
+} from './tenant-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -104,7 +109,7 @@ async function ensurePlatformTranslations(db: Db) {
 
 async function seedTenant(
   db: Db,
-  allPerms: Array<{ id: string }>,
+  allPerms: Array<{ id: string; resource: string; action: string }>,
   opts: {
     code: string;
     name: string;
@@ -147,9 +152,10 @@ async function seedTenant(
   if (!role) throw new Error('role missing');
 
   await db.delete(rolePermissions).where(eq(rolePermissions.roleId, role.id));
-  if (allPerms.length) {
+  const tenantPerms = filterTenantAdminPermissions(allPerms);
+  if (tenantPerms.length) {
     await db.insert(rolePermissions).values(
-      allPerms.map((p) => ({
+      tenantPerms.map((p) => ({
         tenantId: tenant.id,
         roleId: role.id,
         permissionId: p.id,
@@ -761,10 +767,21 @@ async function seed(): Promise<void> {
     await seedTenantNotifications(db, tenantA.tenant.id, tenantA.adminId);
     await seedTenantNotifications(db, tenantB.tenant.id, tenantB.adminId);
 
-    console.log('[seed] Phase 18 development bootstrap complete');
+    await seedPhase19Onboarding(db);
+    await seedPlatformOperator(
+      db,
+      (await db.select().from(permissions)) as Array<{
+        id: string;
+        resource: string;
+        action: string;
+      }>,
+    );
+
+    console.log('[seed] Phase 19 development bootstrap complete');
     console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Documents + Workflows + Notifications)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
-    console.log('[seed] Document templates + Workflows + Notifications seeded');
+    console.log('[seed] Platform: code=platform email=platform@insuranex.local');
+    console.log('[seed] Document templates + Workflows + Notifications + Onboarding templates seeded');
   } finally {
     await pool.end();
   }

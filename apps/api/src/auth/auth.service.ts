@@ -12,6 +12,7 @@ import {
   type Database,
 } from '@insuranex/database';
 import { AppError } from '@insuranex/shared';
+import { canTenantLogin } from '@insuranex/tenant-engine';
 import * as bcrypt from 'bcryptjs';
 import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -47,7 +48,8 @@ export class AuthService {
       .where(eq(tenants.code, dto.tenantCode))
       .limit(1);
 
-    if (!tenant || tenant.status !== 'ACTIVE') {
+    // PROVISIONING allowed so admins can finish onboarding; SUSPENDED/DEACTIVATED blocked.
+    if (!tenant || !canTenantLogin(tenant.status)) {
       await this.audit.write({
         action: 'LOGIN_FAILURE',
         resourceType: 'AUTH',

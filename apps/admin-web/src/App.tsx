@@ -85,6 +85,18 @@ import {
   NotificationTemplateDetailPage,
   NotificationTemplatesPage,
 } from './pages/notifications/NotificationsPages';
+import {
+  CurrentTenantOnboardingPage,
+  CurrentTenantReadinessPage,
+  PlatformTenantsDashboardPage,
+  TenantCreatePage,
+  TenantDetailPage,
+  TenantInvitationsPage,
+  TenantOnboardingPage,
+  TenantReadinessPage,
+  TenantsListPage,
+} from './pages/tenants/TenantsPages';
+import { AcceptInvitationPage } from './pages/AcceptInvitationPage';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -118,6 +130,7 @@ export function App() {
     <AuthProvider>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<StudioLayout />}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -193,6 +206,15 @@ export function App() {
             <Route path="/notifications/deliveries/:id" element={<NotificationDeliveryDetailPage />} />
             <Route path="/notifications/center" element={<NotificationCenterPage />} />
             <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
+            <Route path="/platform/tenants" element={<PlatformTenantsDashboardPage />} />
+            <Route path="/platform/tenants/list" element={<TenantsListPage />} />
+            <Route path="/platform/tenants/new" element={<TenantCreatePage />} />
+            <Route path="/platform/tenants/:id" element={<TenantDetailPage />} />
+            <Route path="/platform/tenants/:id/onboarding" element={<TenantOnboardingPage />} />
+            <Route path="/platform/tenants/:id/readiness" element={<TenantReadinessPage />} />
+            <Route path="/platform/tenants/:id/invitations" element={<TenantInvitationsPage />} />
+            <Route path="/tenants/onboarding" element={<CurrentTenantOnboardingPage />} />
+            <Route path="/tenants/readiness" element={<CurrentTenantReadinessPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />
