@@ -34,6 +34,7 @@ import path from 'node:path';
 import { AuditService } from '../audit/audit.service';
 import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
+import { assertTenantCanTransact } from '../common/tenant-lifecycle';
 import { CommissionService } from '../commission/commission.service';
 import { DATABASE } from '../database/database.tokens';
 import { DocumentsService } from '../documents/documents.service';
@@ -138,6 +139,7 @@ export class PoliciesService {
 
   async issueFromQuote(quoteId: string, dto: IssueFromQuoteDto) {
     const { tenantId, userId } = RequestContext.requirePrincipal();
+    await assertTenantCanTransact(this.db, tenantId);
 
     await this.audit.write({
       action: 'ISSUE_REQUESTED',

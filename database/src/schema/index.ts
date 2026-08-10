@@ -13,3 +13,4 @@ export * from './distribution';
 export * from './documents';
 export * from './workflow';
 export * from './notifications';
+export * from './tenant-onboarding';

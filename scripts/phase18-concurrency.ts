@@ -12,7 +12,6 @@ async function main() {
   const db = createDb(pool);
   try {
     const [tenant] = await db.select().from(tenants).where(eq(tenants.code, 'dev')).limit(1);
-    const nid = randomUUID();
     // Minimal parent notification row via raw insert into notifications is heavy —
     // instead insert two pending deliveries referencing an existing notification if any.
     const existing = await db.select().from(notificationDeliveries).limit(1);

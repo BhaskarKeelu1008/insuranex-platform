@@ -26,6 +26,7 @@ import {
 } from '@insuranex/workflow-engine';
 import {
   claims,
+  quoteApprovals,
   quotes,
   settlementVersions,
   workflowAssignments,
@@ -1257,7 +1258,23 @@ export class WorkflowsService implements OnModuleInit {
         .limit(1);
       if (!quote) return;
       if (quote.status === args.decision || quote.status === 'APPROVED' || quote.status === 'DECLINED') {
-        return; // idempotent
+        // Still clear any leftover PENDING approvals so issuance eligibility passes.
+        await this.db
+          .update(quoteApprovals)
+          .set({
+            status: args.decision === 'APPROVED' || quote.status === 'APPROVED' ? 'APPROVED' : 'DECLINED',
+            decidedBy: args.actorUserId ?? null,
+            decidedAt: new Date(),
+            notes: 'Resolved via workflow (idempotent)',
+          })
+          .where(
+            and(
+              eq(quoteApprovals.quoteId, args.resourceId),
+              eq(quoteApprovals.tenantId, args.tenantId),
+              eq(quoteApprovals.status, 'PENDING'),
+            ),
+          );
+        return;
       }
       await this.db
         .update(quotes)
@@ -1267,6 +1284,22 @@ export class WorkflowsService implements OnModuleInit {
           updatedAt: new Date(),
         })
         .where(and(eq(quotes.id, args.resourceId), eq(quotes.tenantId, args.tenantId)));
+      // Clear pending quote_approvals so policy issuance eligibility passes
+      await this.db
+        .update(quoteApprovals)
+        .set({
+          status: args.decision === 'APPROVED' ? 'APPROVED' : 'DECLINED',
+          decidedBy: args.actorUserId ?? null,
+          decidedAt: new Date(),
+          notes: 'Resolved via workflow',
+        })
+        .where(
+          and(
+            eq(quoteApprovals.quoteId, args.resourceId),
+            eq(quoteApprovals.tenantId, args.tenantId),
+            eq(quoteApprovals.status, 'PENDING'),
+          ),
+        );
       await this.audit.write({
         action: args.decision === 'APPROVED' ? 'APPROVE' : 'DECLINE',
         resourceType: 'QUOTE',

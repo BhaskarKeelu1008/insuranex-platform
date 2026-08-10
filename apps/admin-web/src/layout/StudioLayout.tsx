@@ -39,6 +39,7 @@ import {
   Tags,
   GitBranch,
   Inbox,
+  Building2,
   ListChecks,
   Workflow,
 } from 'lucide-react';
@@ -53,6 +54,7 @@ type NavItem = {
   labelKey: string;
   icon: typeof LayoutDashboard;
   permission?: string;
+  permissionsAny?: string[];
 };
 
 type NavGroup = {
@@ -161,6 +163,19 @@ const NAV: NavGroup[] = [
     ],
   },
   {
+    labelKey: 'nav.saas',
+    items: [
+      {
+        to: '/platform/tenants',
+        labelKey: 'nav.platformTenants',
+        icon: Building2,
+        permissionsAny: ['TENANT:CREATE', 'TENANT:VIEW'],
+      },
+      { to: '/tenants/onboarding', labelKey: 'nav.onboarding', icon: ListChecks, permission: 'ONBOARDING:VIEW' },
+      { to: '/tenants/readiness', labelKey: 'nav.readiness', icon: ShieldCheck, permission: 'TENANT:VIEW' },
+    ],
+  },
+  {
     labelKey: 'nav.security',
     items: [
       { to: '/security/users', labelKey: 'nav.users', icon: Users, permission: 'USER:VIEW' },
@@ -211,7 +226,12 @@ export function StudioLayout() {
     () =>
       NAV.map((group) => ({
         ...group,
-        items: group.items.filter((item) => !item.permission || hasPermission(item.permission)),
+        items: group.items.filter((item) => {
+          if (item.permissionsAny?.length) {
+            return item.permissionsAny.some((code) => hasPermission(code));
+          }
+          return !item.permission || hasPermission(item.permission);
+        }),
       })).filter((g) => g.items.length > 0),
     [hasPermission],
   );

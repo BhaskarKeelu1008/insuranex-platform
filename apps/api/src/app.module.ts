@@ -28,6 +28,7 @@ import { CommissionModule } from './commission/commission.module';
 import { DocumentsModule } from './documents/documents.module';
 import { WorkflowsModule } from './workflows/workflows.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { TenantsModule } from './tenants/tenants.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     DocumentsModule,
     WorkflowsModule,
     NotificationsModule,
+    TenantsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

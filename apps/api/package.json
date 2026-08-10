@@ -35,6 +35,7 @@
     "@insuranex/shared": "workspace:*",
     "@insuranex/workflow-engine": "workspace:*",
     "@insuranex/notification-engine": "workspace:*",
+    "@insuranex/tenant-engine": "workspace:*",
     "@nestjs/common": "^11.1.5",
     "@nestjs/core": "^11.1.5",
     "@nestjs/jwt": "^11.0.0",

@@ -47,7 +47,9 @@ export class ExperienceService {
   async getPublicBranding(tenantCode: string) {
     const code = tenantCode.trim().toLowerCase();
     const [tenant] = await this.db.select().from(tenants).where(eq(tenants.code, code)).limit(1);
-    if (!tenant || tenant.status !== 'ACTIVE') {
+    // ACTIVE for normal login; PROVISIONING so invitation-accept / initial login during
+    // setup can still render tenant branding before activation completes.
+    if (!tenant || (tenant.status !== 'ACTIVE' && tenant.status !== 'PROVISIONING')) {
       return {
         found: false as const,
         tenantCode: code,
