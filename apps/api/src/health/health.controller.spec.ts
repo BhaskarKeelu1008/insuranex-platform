@@ -1,6 +1,4 @@
-import 'reflect-metadata';
-
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
@@ -16,10 +14,14 @@ describe('HealthController', () => {
     expect(controller.getLiveness()).toEqual({ status: 'ok' });
   });
 
-  it('returns readiness payload for /health/ready', async () => {
-    const result = await controller.getReadiness();
+  it('returns readiness payload for /health/ready and sets 503 when degraded', async () => {
+    const res = { status: vi.fn() } as unknown as import('express').Response;
+    const result = await controller.getReadiness(res);
     expect(result.status).toMatch(/ok|degraded/);
     expect(result.checks).toHaveProperty('database');
     expect(result.checks).toHaveProperty('redis');
+    if (result.status !== 'ok') {
+      expect(res.status).toHaveBeenCalledWith(503);
+    }
   });
 });

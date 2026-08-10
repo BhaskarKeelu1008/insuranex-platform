@@ -386,7 +386,9 @@ export class FinanceService {
       adjustment: dto.adjustment,
       metadata: dto.metadata,
       correlationId:
-        typeof dto.metadata?.correlationId === 'string' ? dto.metadata.correlationId : undefined,
+        typeof dto.metadata?.correlationId === 'string'
+          ? dto.metadata.correlationId
+          : RequestContext.tryGet()?.correlationId,
       aggregateType:
         typeof dto.metadata?.aggregateType === 'string'
           ? dto.metadata.aggregateType

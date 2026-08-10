@@ -173,6 +173,7 @@ const NAV: NavGroup[] = [
       },
       { to: '/tenants/onboarding', labelKey: 'nav.onboarding', icon: ListChecks, permission: 'ONBOARDING:VIEW' },
       { to: '/tenants/readiness', labelKey: 'nav.readiness', icon: ShieldCheck, permission: 'TENANT:VIEW' },
+      { to: '/operations/status', labelKey: 'nav.operations', icon: Activity, permission: 'OUTBOX:VIEW' },
     ],
   },
   {

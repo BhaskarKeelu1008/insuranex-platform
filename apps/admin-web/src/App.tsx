@@ -98,6 +98,7 @@ import {
 } from './pages/tenants/TenantsPages';
 import { AcceptInvitationPage } from './pages/AcceptInvitationPage';
 import { LoginPage } from './pages/LoginPage';
+import { OperationsStatusPage } from './pages/operations/OperationsStatusPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
 import { UsersPage } from './pages/UsersPage';
@@ -215,6 +216,7 @@ export function App() {
             <Route path="/platform/tenants/:id/invitations" element={<TenantInvitationsPage />} />
             <Route path="/tenants/onboarding" element={<CurrentTenantOnboardingPage />} />
             <Route path="/tenants/readiness" element={<CurrentTenantReadinessPage />} />
+            <Route path="/operations/status" element={<OperationsStatusPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

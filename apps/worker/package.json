@@ -15,6 +15,7 @@
     "@insuranex/document-engine": "workspace:*",
     "@insuranex/finance-outbox": "workspace:*",
     "@insuranex/notification-engine": "workspace:*",
+    "@insuranex/observability": "workspace:*",
     "@insuranex/shared": "workspace:*",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.44.4"

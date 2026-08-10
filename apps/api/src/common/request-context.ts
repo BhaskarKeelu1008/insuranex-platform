@@ -12,6 +12,8 @@ export type RequestPrincipal = {
 export type RequestContextStore = {
   principal?: RequestPrincipal;
   correlationId: string;
+  /** Per-hop request identifier — not a database entity id. */
+  requestId?: string;
   ipAddress?: string;
   userAgent?: string;
   /** Presentation only — never used for tenant/auth decisions. */

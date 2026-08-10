@@ -254,6 +254,7 @@ export const documentGenerationJobs = pgTable(
     errorCode: text('error_code'),
     errorMessage: text('error_message'),
     requestedBy: uuid('requested_by').references(() => users.id, { onDelete: 'set null' }),
+    correlationId: text('correlation_id'),
     contextSnapshot: jsonb('context_snapshot').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -262,5 +263,6 @@ export const documentGenerationJobs = pgTable(
     uniqueIndex('document_generation_jobs_tenant_key_uidx').on(table.tenantId, table.generationKey),
     index('document_generation_jobs_poll_idx').on(table.status, table.availableAt),
     index('document_generation_jobs_tenant_status_idx').on(table.tenantId, table.status),
+    index('document_generation_jobs_correlation_idx').on(table.tenantId, table.correlationId),
   ],
 );
