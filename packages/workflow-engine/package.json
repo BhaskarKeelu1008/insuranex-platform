@@ -17,9 +17,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@insuranex/rating-engine": "workspace:*",
+    "@insuranex/rule-engine": "workspace:*",
     "@insuranex/shared": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^22.17.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.4"
   }

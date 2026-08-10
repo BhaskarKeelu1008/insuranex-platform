@@ -33,6 +33,7 @@
     "@insuranex/rule-engine": "workspace:*",
     "@insuranex/settlement-engine": "workspace:*",
     "@insuranex/shared": "workspace:*",
+    "@insuranex/workflow-engine": "workspace:*",
     "@nestjs/common": "^11.1.5",
     "@nestjs/core": "^11.1.5",
     "@nestjs/jwt": "^11.0.0",

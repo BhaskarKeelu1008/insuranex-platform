@@ -140,9 +140,13 @@ Money safety; sequence concurrency; tenant mutation audit; producer FK/index; CO
 
 Generic document templates/versions, safe variables, HTML→PDF renderer, local/S3 storage, durable document jobs (not financial outbox), Studio CMS, policy/endorsement integration. **No Renewal / Portal / WhatsApp.**
 
-### Phase 17 — Production Readiness (deferred)
+### Phase 17 — Generic Configuration-Driven Workflow Engine
 
-Metrics/tracing/logging, backup/restore drills, performance baselines, runbooks, compliance checklist.
+Workflow definitions/versions, state machine, tasks, assignment, sequential/parallel approvals, SLA/escalation/delegation foundations, Studio builder + task inbox. **No Notification Engine / Renewal / Portal.**
+
+### Phase 18 — Notification Engine (deferred)
+
+Notification delivery channels and templates. Workflow emits events through an abstraction only until then.
 
 <!-- Historical roadmap labels retained; delivery order uses Phases 14–16 as implemented. -->
 

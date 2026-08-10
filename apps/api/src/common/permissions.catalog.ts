@@ -174,6 +174,25 @@ export const PHASE16_PERMISSIONS = [
   { resource: 'DOCUMENT', action: 'REGENERATE', description: 'Regenerate documents with a new template version' },
 ] as const;
 
+export const PHASE17_PERMISSIONS = [
+  { resource: 'WORKFLOW', action: 'VIEW', description: 'View workflow definitions and instances' },
+  { resource: 'WORKFLOW', action: 'CREATE', description: 'Create workflow definitions' },
+  { resource: 'WORKFLOW', action: 'EDIT', description: 'Edit draft workflow definitions/versions' },
+  { resource: 'WORKFLOW', action: 'VALIDATE', description: 'Validate workflow versions' },
+  { resource: 'WORKFLOW', action: 'SUBMIT', description: 'Submit workflow versions to UAT' },
+  { resource: 'WORKFLOW', action: 'APPROVE', description: 'Approve workflow versions' },
+  { resource: 'WORKFLOW', action: 'PUBLISH', description: 'Publish workflow versions' },
+  { resource: 'WORKFLOW', action: 'START', description: 'Start workflow instances' },
+  { resource: 'WORKFLOW', action: 'CANCEL', description: 'Cancel running workflow instances' },
+  { resource: 'WORKFLOW', action: 'TASK_VIEW', description: 'View workflow tasks and inbox' },
+  { resource: 'WORKFLOW', action: 'TASK_CLAIM', description: 'Claim workflow tasks' },
+  { resource: 'WORKFLOW', action: 'TASK_APPROVE', description: 'Approve workflow tasks' },
+  { resource: 'WORKFLOW', action: 'TASK_REJECT', description: 'Reject or rework workflow tasks' },
+  { resource: 'WORKFLOW', action: 'TASK_DELEGATE', description: 'Delegate workflow tasks' },
+  { resource: 'WORKFLOW', action: 'TASK_ESCALATE', description: 'Escalate workflow tasks' },
+  { resource: 'WORKFLOW', action: 'TASK_RELEASE', description: 'Release claimed workflow tasks' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -189,6 +208,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE13_PERMISSIONS,
   ...PHASE14_PERMISSIONS,
   ...PHASE16_PERMISSIONS,
+  ...PHASE17_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

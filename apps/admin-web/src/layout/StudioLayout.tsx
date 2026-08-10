@@ -37,6 +37,10 @@ import {
   Files,
   Braces,
   Tags,
+  GitBranch,
+  Inbox,
+  ListChecks,
+  Workflow,
 } from 'lucide-react';
 import { BrandLogo, Button } from '@insuranex/ui';
 
@@ -128,6 +132,15 @@ const NAV: NavGroup[] = [
       { to: '/documents/templates', labelKey: 'documents.templates.title', icon: FileText, permission: 'DOCUMENT:VIEW' },
       { to: '/documents/generated', labelKey: 'documents.generated.title', icon: Files, permission: 'DOCUMENT:VIEW' },
       { to: '/documents/variables', labelKey: 'documents.variables.title', icon: Braces, permission: 'DOCUMENT:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.workflow',
+    items: [
+      { to: '/workflows', labelKey: 'workflow.dashboard.title', icon: Workflow, permission: 'WORKFLOW:TASK_VIEW' },
+      { to: '/workflows/definitions', labelKey: 'workflow.definitions.title', icon: GitBranch, permission: 'WORKFLOW:VIEW' },
+      { to: '/workflows/tasks', labelKey: 'workflow.tasks.title', icon: Inbox, permission: 'WORKFLOW:TASK_VIEW' },
+      { to: '/workflows/instances', labelKey: 'workflow.instances.title', icon: ListChecks, permission: 'WORKFLOW:VIEW' },
     ],
   },
   {

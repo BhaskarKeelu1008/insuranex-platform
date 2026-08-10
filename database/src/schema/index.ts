@@ -11,3 +11,4 @@ export * from './settlements';
 export * from './finance';
 export * from './distribution';
 export * from './documents';
+export * from './workflow';

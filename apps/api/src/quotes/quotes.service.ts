@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional, forwardRef } from '@nestjs/common';
 import type { ProductSnapshot } from '@insuranex/product-engine';
 import {
   assertQuoteStatusTransition,
@@ -40,6 +40,7 @@ import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import { InsuranceService } from '../insurance/insurance.service';
+import { WorkflowsService } from '../workflows/workflows.service';
 import type { ApproveDeclineDto, CreateQuoteDto, UpdateQuoteDto } from './quotes.dto';
 
 function notFound(message = 'Quote not found'): never {
@@ -52,6 +53,9 @@ export class QuotesService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
     private readonly insurance: InsuranceService,
+    @Optional()
+    @Inject(forwardRef(() => WorkflowsService))
+    private readonly workflows?: WorkflowsService,
   ) {}
 
   async listQuotes(query?: { page?: string | number; pageSize?: string | number }) {
@@ -562,6 +566,9 @@ export class QuotesService {
         metadata: { rules: ruleResult.fired.map((f) => f.ruleCode) },
       });
     }
+    if (nextStatus === 'APPROVAL_PENDING') {
+      await this.maybeStartQuoteWorkflow(id, pricing.totalPayable, quote.currencyCode, quote.productId);
+    }
 
     return this.getQuote(id);
   }
@@ -600,6 +607,8 @@ export class QuotesService {
       resourceId: id,
       result: 'SUCCESS',
     });
+
+    await this.maybeStartQuoteWorkflow(id, quote.totalPayable, quote.currencyCode, quote.productId);
 
     return this.getQuote(id);
   }
@@ -1132,5 +1141,30 @@ export class QuotesService {
         year,
       );
     });
+  }
+
+  /** Phase 17 — best-effort start of configured QUOTE_APPROVAL workflow. */
+  private async maybeStartQuoteWorkflow(
+    quoteId: string,
+    premium: string | null | undefined,
+    currencyCode: string,
+    productId: string,
+  ) {
+    if (!this.workflows) return;
+    try {
+      await this.workflows.startWorkflow({
+        workflowCode: 'QUOTE_APPROVAL',
+        resourceType: 'QUOTE',
+        resourceId: quoteId,
+        productId,
+        context: {
+          premium: premium ?? '0',
+          currencyCode,
+        },
+        idempotencyKey: `QUOTE_APPROVAL:${quoteId}`,
+      });
+    } catch {
+      // Workflow start is best-effort when template missing or already started
+    }
   }
 }
