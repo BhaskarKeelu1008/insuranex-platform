@@ -74,6 +74,17 @@ import {
   WorkflowInstancesPage,
   WorkflowTasksPage,
 } from './pages/workflows/WorkflowPages';
+import {
+  NotificationCenterPage,
+  NotificationDashboardPage,
+  NotificationDefinitionDetailPage,
+  NotificationDefinitionsPage,
+  NotificationDeliveriesPage,
+  NotificationDeliveryDetailPage,
+  NotificationPreferencesPage,
+  NotificationTemplateDetailPage,
+  NotificationTemplatesPage,
+} from './pages/notifications/NotificationsPages';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -173,6 +184,15 @@ export function App() {
             <Route path="/workflows/tasks" element={<WorkflowTasksPage />} />
             <Route path="/workflows/instances" element={<WorkflowInstancesPage />} />
             <Route path="/workflows/instances/:id" element={<WorkflowInstanceDetailPage />} />
+            <Route path="/notifications" element={<NotificationDashboardPage />} />
+            <Route path="/notifications/definitions" element={<NotificationDefinitionsPage />} />
+            <Route path="/notifications/definitions/:id" element={<NotificationDefinitionDetailPage />} />
+            <Route path="/notifications/templates" element={<NotificationTemplatesPage />} />
+            <Route path="/notifications/templates/:id" element={<NotificationTemplateDetailPage />} />
+            <Route path="/notifications/deliveries" element={<NotificationDeliveriesPage />} />
+            <Route path="/notifications/deliveries/:id" element={<NotificationDeliveryDetailPage />} />
+            <Route path="/notifications/center" element={<NotificationCenterPage />} />
+            <Route path="/notifications/preferences" element={<NotificationPreferencesPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />

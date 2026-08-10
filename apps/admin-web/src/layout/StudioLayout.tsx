@@ -46,6 +46,7 @@ import { BrandLogo, Button } from '@insuranex/ui';
 
 import { useAuth } from '../auth/AuthContext';
 import { useExperience } from '../experience/ExperienceContext';
+import { NotificationBell } from '../pages/notifications/NotificationsPages';
 
 type NavItem = {
   to: string;
@@ -141,6 +142,16 @@ const NAV: NavGroup[] = [
       { to: '/workflows/definitions', labelKey: 'workflow.definitions.title', icon: GitBranch, permission: 'WORKFLOW:VIEW' },
       { to: '/workflows/tasks', labelKey: 'workflow.tasks.title', icon: Inbox, permission: 'WORKFLOW:TASK_VIEW' },
       { to: '/workflows/instances', labelKey: 'workflow.instances.title', icon: ListChecks, permission: 'WORKFLOW:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.notifications',
+    items: [
+      { to: '/notifications', labelKey: 'notifications.dashboard.title', icon: Bell, permission: 'NOTIFICATION:DELIVERY_VIEW' },
+      { to: '/notifications/definitions', labelKey: 'notifications.definitions.title', icon: ListChecks, permission: 'NOTIFICATION:VIEW' },
+      { to: '/notifications/templates', labelKey: 'notifications.templates.title', icon: FileText, permission: 'NOTIFICATION:TEMPLATE_VIEW' },
+      { to: '/notifications/deliveries', labelKey: 'notifications.deliveries.title', icon: Activity, permission: 'NOTIFICATION:DELIVERY_VIEW' },
+      { to: '/notifications/center', labelKey: 'notifications.center.title', icon: Inbox, permission: undefined },
     ],
   },
   {
@@ -305,9 +316,7 @@ export function StudioLayout() {
               </label>
             ) : null}
 
-            <button type="button" className="inx-btn inx-btn--ghost inx-btn--sm" aria-label={t('nav.notifications')}>
-              <Bell size={18} />
-            </button>
+            <NotificationBell />
 
             <div ref={menuRef} style={{ position: 'relative' }}>
               <button
