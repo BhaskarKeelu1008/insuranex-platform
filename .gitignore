@@ -26,3 +26,7 @@ Thumbs.db
 # Test / cache
 .turbo
 .cache
+
+# Local runtime artifacts (document storage, generated PDFs — never commit)
+.local/
+apps/**/.local/

@@ -11,6 +11,12 @@ import {
 } from '@insuranex/database';
 import { and, eq, sql } from 'drizzle-orm';
 
+import {
+  DOCUMENT_RENDERER_UNAVAILABLE,
+  isChromeUnavailableFailure,
+  isDocumentRendererUnavailableError,
+} from './renderer';
+
 export type DocumentJobRetryConfig = {
   maxAttempts: number;
   pollBatchSize: number;
@@ -125,11 +131,22 @@ export async function markDocumentJobFailure(
   db: Database,
   args: { job: ClaimedDocumentJob; err: unknown; config: DocumentJobRetryConfig },
 ): Promise<'RETRY' | 'FAILED'> {
-  const message = args.err instanceof Error ? args.err.message : String(args.err);
-  const code = message.slice(0, 64);
+  const rendererUnavailable =
+    isDocumentRendererUnavailableError(args.err) || isChromeUnavailableFailure(args.err);
+  const rawMessage = args.err instanceof Error ? args.err.message : String(args.err);
+  const message = rendererUnavailable
+    ? `${DOCUMENT_RENDERER_UNAVAILABLE}: PDF renderer is unavailable`
+    : rawMessage;
+  const code = rendererUnavailable
+    ? DOCUMENT_RENDERER_UNAVAILABLE
+    : message.slice(0, 64);
   const now = new Date();
   const attempts = args.job.attemptCount;
-  const nonRetryable = /UNSAFE_TEMPLATE|UNKNOWN_VARIABLE|NOT_FOUND|VALIDATION/i.test(message);
+  const nonRetryable =
+    rendererUnavailable ||
+    /UNSAFE_TEMPLATE|UNKNOWN_VARIABLE|NOT_FOUND|VALIDATION|DOCUMENT_RENDERER_UNAVAILABLE/i.test(
+      message,
+    );
   if (nonRetryable || attempts >= args.config.maxAttempts) {
     await db
       .update(documentGenerationJobs)

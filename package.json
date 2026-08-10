@@ -24,7 +24,8 @@
     "infrastructure:down": "docker compose -f infrastructure/docker-compose.yml --env-file .env down",
     "db:generate": "pnpm --filter @insuranex/database generate",
     "db:migrate": "pnpm --filter @insuranex/database migrate",
-    "db:seed": "pnpm --filter @insuranex/api seed"
+    "db:seed": "pnpm --filter @insuranex/api seed",
+    "docs:install-chrome": "pnpm --filter @insuranex/document-engine exec puppeteer browsers install chrome"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",

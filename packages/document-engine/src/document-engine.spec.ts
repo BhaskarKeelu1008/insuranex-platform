@@ -3,10 +3,13 @@ import {
   assertSafeTemplateMarkup,
   buildDemoContext,
   buildGenerationKey,
+  DocumentRendererUnavailableError,
   extractTemplateVariables,
   HtmlFallbackRenderer,
   interpolateTemplate,
   isAllowedVariableKey,
+  isChromeUnavailableFailure,
+  toDocumentRendererUnavailable,
   validateTemplateContent,
 } from './index';
 
@@ -123,6 +126,23 @@ describe('Phase 16 document-engine', () => {
     expect(a.body.toString('utf8')).toContain('#aa0000');
     expect(b.body.toString('utf8')).toContain('Tenant B Co');
     expect(b.body.toString('utf8')).not.toContain('Tenant A Co');
+  });
+
+  it('maps Chrome launch failures to DOCUMENT_RENDERER_UNAVAILABLE without paths', () => {
+    expect(
+      isChromeUnavailableFailure(
+        new Error(
+          "Could not find Chrome (ver. 148). cache path is: C:\\Users\\Admin\\.cache\\puppeteer",
+        ),
+      ),
+    ).toBe(true);
+    const mapped = toDocumentRendererUnavailable(
+      new Error('Could not find Chrome at C:\\Users\\Admin\\.cache\\puppeteer\\chrome.exe'),
+    );
+    expect(mapped).toBeInstanceOf(DocumentRendererUnavailableError);
+    expect(mapped.code).toBe('DOCUMENT_RENDERER_UNAVAILABLE');
+    expect(mapped.message).toBe('PDF renderer is unavailable');
+    expect(mapped.message).not.toMatch(/Users|cache|chrome\.exe/i);
   });
 
   it('renders Motor / Property / Drone schedules with the same engine', async () => {

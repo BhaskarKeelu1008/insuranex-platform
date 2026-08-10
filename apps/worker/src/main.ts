@@ -11,7 +11,6 @@ import {
   claimDocumentJobs,
   createDocumentStorageFromEnv,
   createPdfRendererFromEnv,
-  HtmlFallbackRenderer,
   loadDocumentJobRetryConfig,
   markDocumentJobFailure,
   processDocumentGenerationJob,
@@ -67,17 +66,7 @@ async function main(): Promise<void> {
   const pool = createPool(databaseUrl);
   const db = createDb(pool);
   const storage = createDocumentStorageFromEnv(process.env);
-  let renderer = createPdfRendererFromEnv({
-    ...process.env,
-    DOCUMENT_PDF_RENDERER: process.env.DOCUMENT_PDF_RENDERER ?? 'html',
-  });
-  try {
-    if ((process.env.DOCUMENT_PDF_RENDERER ?? 'html') === 'puppeteer') {
-      renderer = createPdfRendererFromEnv(process.env);
-    }
-  } catch {
-    renderer = new HtmlFallbackRenderer();
-  }
+  const renderer = createPdfRendererFromEnv(process.env);
 
   const stats: WorkerStats = {
     startedAt: new Date().toISOString(),

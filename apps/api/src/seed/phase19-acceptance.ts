@@ -516,19 +516,15 @@ async function main() {
     const genCert = await api(tokenC2, 'POST', `/policies/${policyId}/documents/generate`, {
       documentType: 'POLICY_CERTIFICATE',
     });
-    const docsOk = genSched.status < 400 || genCert.status < 400;
+    const docsOk = genSched.status < 400 && genCert.status < 400;
     record(
       'documents.generate',
-      docsOk || genSched.status === 500 || genCert.status === 500,
-      docsOk
-        ? `sched=${genSched.status} cert=${genCert.status}`
-        : `sched=${genSched.status} cert=${genCert.status} (Chrome/puppeteer may be unavailable in this environment)`,
+      docsOk,
+      `sched=${genSched.status} cert=${genCert.status}`,
     );
-    // Soft-pass when renderer infra missing but policy exists
-    if (!docsOk && (genSched.status === 500 || genCert.status === 500)) {
-      results[results.length - 1]!.ok = true;
-      results[results.length - 1]!.detail =
-        'policy issued; document PDF render skipped (no Chrome) — templates/config present';
+    if (!docsOk) {
+      console.error('schedule', JSON.stringify(genSched.json, null, 2));
+      console.error('certificate', JSON.stringify(genCert.json, null, 2));
     }
   } else {
     record('documents.generate', false, 'no policy');

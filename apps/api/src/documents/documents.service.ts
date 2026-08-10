@@ -15,6 +15,7 @@ import {
   findDocumentByGenerationKey,
   HtmlFallbackRenderer,
   interpolateTemplate,
+  isDocumentRendererUnavailableError,
   loadPublishedTemplateVersion,
   resolveDocumentLocale,
   validateTemplateContent,
@@ -367,19 +368,31 @@ export class DocumentsService {
     }
     const context = buildDemoContext(dto.locale);
     const html = interpolateTemplate(bodyHtml, context);
-    const rendered = await this.renderer.render({
-      bodyHtml,
-      headerHtml,
-      footerHtml,
-      css,
-      context,
-      page: {
-        pageSize,
-        orientation,
-        margins: { top: '20mm', right: '15mm', bottom: '20mm', left: '15mm' },
-      },
-      fileName: `preview-${dto.locale}.pdf`,
-    });
+    let rendered;
+    try {
+      rendered = await this.renderer.render({
+        bodyHtml,
+        headerHtml,
+        footerHtml,
+        css,
+        context,
+        page: {
+          pageSize,
+          orientation,
+          margins: { top: '20mm', right: '15mm', bottom: '20mm', left: '15mm' },
+        },
+        fileName: `preview-${dto.locale}.pdf`,
+      });
+    } catch (err) {
+      if (isDocumentRendererUnavailableError(err)) {
+        throw new AppError(
+          'DOCUMENT_RENDERER_UNAVAILABLE',
+          'PDF renderer is unavailable',
+          503,
+        );
+      }
+      throw err;
+    }
     return {
       preview: {
         html,
@@ -670,19 +683,31 @@ export class DocumentsService {
       commission: snap.commission as never,
     });
 
-    const rendered = await this.renderer.render({
-      bodyHtml: version.bodyHtml,
-      headerHtml: version.headerHtml,
-      footerHtml: version.footerHtml,
-      css: version.css,
-      context,
-      page: {
-        pageSize: version.pageSize,
-        orientation: version.orientation,
-        margins: version.margins as { top: string; right: string; bottom: string; left: string },
-      },
-      fileName: `${documentNumber}.pdf`,
-    });
+    let rendered;
+    try {
+      rendered = await this.renderer.render({
+        bodyHtml: version.bodyHtml,
+        headerHtml: version.headerHtml,
+        footerHtml: version.footerHtml,
+        css: version.css,
+        context,
+        page: {
+          pageSize: version.pageSize,
+          orientation: version.orientation,
+          margins: version.margins as { top: string; right: string; bottom: string; left: string },
+        },
+        fileName: `${documentNumber}.pdf`,
+      });
+    } catch (err) {
+      if (isDocumentRendererUnavailableError(err)) {
+        throw new AppError(
+          'DOCUMENT_RENDERER_UNAVAILABLE',
+          'PDF renderer is unavailable',
+          503,
+        );
+      }
+      throw err;
+    }
 
     const storageKey = `${job.tenantId}/documents/${job.sourceType}/${job.sourceId}/${rendered.fileName}`;
     const stored = await this.storage.save({
@@ -973,11 +998,13 @@ export class DocumentsService {
       .where(eq(tenantExperience.tenantId, args.tenantId))
       .limit(1);
     const theme = (exp?.theme ?? {}) as Record<string, unknown>;
+    const colors = (theme.colors ?? {}) as Record<string, unknown>;
+    const branding = (theme.branding ?? {}) as Record<string, unknown>;
     const brand = {
       companyName: String(theme.companyName ?? tenant?.name ?? ''),
-      logoUrl: String(theme.logoUrl ?? ''),
-      primaryColor: String(theme.primaryColor ?? '#0f766e'),
-      secondaryColor: String(theme.secondaryColor ?? '#134e4a'),
+      logoUrl: String(theme.logoUrl ?? branding.logoUrl ?? ''),
+      primaryColor: String(theme.primaryColor ?? colors.primary ?? '#0f766e'),
+      secondaryColor: String(theme.secondaryColor ?? colors.secondary ?? '#134e4a'),
       address: String(theme.address ?? ''),
       contact: String(theme.contactEmail ?? theme.contact ?? ''),
       footer: String(theme.footerText ?? theme.footer ?? ''),

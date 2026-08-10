@@ -173,7 +173,8 @@ export function createDocumentStorageFromEnv(env: NodeJS.ProcessEnv = process.en
       forcePathStyle: env.S3_FORCE_PATH_STYLE === 'true',
     });
   }
-  const root =
+  const rootRaw =
     env.DOCUMENT_STORAGE_ROOT ?? path.resolve(process.cwd(), '../../.local/document-storage');
+  const root = path.isAbsolute(rootRaw) ? rootRaw : path.resolve(process.cwd(), rootRaw);
   return new LocalDevelopmentStorage(root);
 }
