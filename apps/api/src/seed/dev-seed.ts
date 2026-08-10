@@ -45,6 +45,7 @@ import { seedTenantFinance } from './finance-seed';
 import { seedTenantDistribution } from './distribution-seed';
 import { seedTenantDocuments } from './document-seed';
 import { seedTenantWorkflows } from './workflow-seed';
+import { seedTenantNotifications } from './notification-seed';
 
 loadEnv({ path: path.resolve(__dirname, '../../../../.env') });
 
@@ -757,11 +758,13 @@ async function seed(): Promise<void> {
     await seedTenantDocuments(db, tenantB.tenant.id, tenantB.adminId);
     await seedTenantWorkflows(db, tenantA.tenant.id, tenantA.adminId);
     await seedTenantWorkflows(db, tenantB.tenant.id, tenantB.adminId);
+    await seedTenantNotifications(db, tenantA.tenant.id, tenantA.adminId);
+    await seedTenantNotifications(db, tenantB.tenant.id, tenantB.adminId);
 
-    console.log('[seed] Phase 17 development bootstrap complete');
-    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Commercial Drone + RI + Claims + Finance + Documents + Workflows)`);
+    console.log('[seed] Phase 18 development bootstrap complete');
+    console.log(`[seed] Tenant A: code=dev email=admin@insuranex.local (includes Documents + Workflows + Notifications)`);
     console.log(`[seed] Tenant B: code=devb email=admin@tenant-b.local`);
-    console.log('[seed] Claim number sequences + Chart of Accounts + Document templates + Workflows seeded');
+    console.log('[seed] Document templates + Workflows + Notifications seeded');
   } finally {
     await pool.end();
   }

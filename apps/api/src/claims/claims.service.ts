@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional, forwardRef } from '@nestjs/common';
 import {
   assertClaimStatusTransition,
   assertOptimisticClaimVersion,
@@ -30,6 +30,7 @@ import {
   policyRisks,
   policyVersions,
   reinsuranceAllocations,
+  users,
   type Database,
 } from '@insuranex/database';
 import { decimalIsNonZero } from '@insuranex/rating-engine';
@@ -43,6 +44,7 @@ import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceService } from '../finance/finance.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type {
   AssignDto,
   DecideDto,
@@ -62,6 +64,9 @@ export class ClaimsService {
     private readonly audit: AuditService,
     private readonly finance: FinanceService,
     private readonly documentsService: DocumentsService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notifications?: NotificationsService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -449,6 +454,49 @@ export class ClaimsService {
       });
     } catch {
       // document generation is best-effort when template not published
+    }
+
+    // Phase 18 — CLAIM_REGISTERED notification
+    if (this.notifications && (initialStatus === 'REGISTERED' || initialStatus === 'REFERRED')) {
+      try {
+        const claim = await this.getClaim(claimId);
+        let ownerEmail: string | undefined;
+        if (claim.claim.createdBy) {
+          const [u] = await this.db
+            .select({ email: users.email })
+            .from(users)
+            .where(eq(users.id, claim.claim.createdBy))
+            .limit(1);
+          ownerEmail = u?.email;
+        }
+        await this.notifications.publishInternal({
+          tenantId,
+          eventCode: 'CLAIM_REGISTERED',
+          resourceType: 'CLAIM',
+          resourceId: claimId,
+          idempotencyKey: `CLAIM_REGISTERED:${claimId}`,
+          createdBy: userId,
+          context: {
+            ownerUserId: claim.claim.createdBy ?? userId,
+            ownerUserEmail: ownerEmail,
+            recipientUserId: claim.claim.createdBy ?? userId,
+            claim: {
+              claimNumber: claim.claim.claimNumber,
+              status: claim.claim.status,
+              lossDate: claim.claim.lossDate,
+            },
+            notification: {
+              title: 'Claim registered',
+              message: `Claim ${claim.claim.claimNumber} registered`,
+              eventCode: 'CLAIM_REGISTERED',
+            },
+            action: { label: 'Open claim', routeKey: 'claim.detail' },
+            route: { key: 'claim.detail', params: { resourceId: claimId } },
+          },
+        });
+      } catch {
+        // best-effort
+      }
     }
 
     return this.getClaim(claimId);

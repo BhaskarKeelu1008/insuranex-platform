@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional, forwardRef } from '@nestjs/common';
 import {
   assertConfigStatusTransition,
   isMutableConfigStatus,
@@ -46,6 +46,7 @@ import { AuditService } from '../audit/audit.service';
 import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
+import { NotificationsService } from '../notifications/notifications.service';
 import type {
   CreateAssignmentDto,
   CreateTemplateDto,
@@ -64,6 +65,9 @@ export class DocumentsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly audit: AuditService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notifications?: NotificationsService,
   ) {
     this.storage = createDocumentStorageFromEnv(process.env);
     try {
@@ -775,6 +779,37 @@ export class DocumentsService {
         locale,
       },
     });
+
+    if (this.notifications) {
+      try {
+        await this.notifications.publishInternal({
+          tenantId: job.tenantId,
+          eventCode: 'DOCUMENT_GENERATED',
+          resourceType: job.sourceType,
+          resourceId: job.sourceId,
+          idempotencyKey: `DOCUMENT_GENERATED:${doc!.id}`,
+          createdBy: job.requestedBy,
+          context: {
+            ownerUserId: job.requestedBy,
+            recipientUserId: job.requestedBy,
+            document: {
+              id: doc!.id,
+              documentNumber,
+              typeCode: job.documentTypeCode,
+            },
+            notification: {
+              title: 'Document generated',
+              message: `${job.documentTypeCode} ${documentNumber} is ready`,
+              eventCode: 'DOCUMENT_GENERATED',
+            },
+            action: { label: 'View documents', routeKey: 'document.detail' },
+            route: { key: 'document.detail', params: { resourceId: doc!.id } },
+          },
+        });
+      } catch {
+        // best-effort
+      }
+    }
 
     return doc!;
   }

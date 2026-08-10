@@ -12,3 +12,4 @@ export * from './finance';
 export * from './distribution';
 export * from './documents';
 export * from './workflow';
+export * from './notifications';

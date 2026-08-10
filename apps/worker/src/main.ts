@@ -1,5 +1,5 @@
 /**
- * Phase 14 financial outbox + Phase 16 document generation worker.
+ * Phase 14 financial outbox + Phase 16 document jobs + Phase 18 notification deliveries.
  */
 import { config as loadEnv } from 'dotenv';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +22,14 @@ import {
   markFinancialEventFailure,
   processFinancialEventToJournal,
 } from '@insuranex/finance-outbox';
+import {
+  claimNotificationDeliveries,
+  createDefaultProviders,
+  loadNotificationRetryConfig,
+  markNotificationDeliveryFailure,
+  processNotificationDelivery,
+  publishNotificationEvent,
+} from '@insuranex/notification-engine';
 import { and, eq } from 'drizzle-orm';
 
 loadEnv({ path: path.resolve(__dirname, '../../../.env') });
@@ -34,6 +42,8 @@ type WorkerStats = {
   dead: number;
   documentsProcessed: number;
   documentsSucceeded: number;
+  notificationsProcessed: number;
+  notificationsSucceeded: number;
   lastError: string | null;
   lastPollAt: string | null;
   healthy: boolean;
@@ -50,7 +60,9 @@ async function main(): Promise<void> {
   const workerId = process.env.WORKER_ID ?? `worker-${randomUUID().slice(0, 8)}`;
   const financeConfig = loadOutboxRetryConfig(process.env);
   const docConfig = loadDocumentJobRetryConfig(process.env);
+  const notifConfig = loadNotificationRetryConfig(process.env);
   const healthPort = Number(process.env.WORKER_HEALTH_PORT ?? 3010) || 3010;
+  const providers = createDefaultProviders();
 
   const pool = createPool(databaseUrl);
   const db = createDb(pool);
@@ -75,6 +87,8 @@ async function main(): Promise<void> {
     dead: 0,
     documentsProcessed: 0,
     documentsSucceeded: 0,
+    notificationsProcessed: 0,
+    notificationsSucceeded: 0,
     lastError: null,
     lastPollAt: null,
     healthy: true,
@@ -110,7 +124,7 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void shutdown());
   process.on('SIGTERM', () => void shutdown());
 
-  console.log('[worker] finance outbox + document jobs started');
+  console.log('[worker] finance + documents + notifications started');
 
   while (!stopping) {
     stats.lastPollAt = new Date().toISOString();
@@ -133,7 +147,7 @@ async function main(): Promise<void> {
       for (const job of claimedDocs) {
         stats.documentsProcessed += 1;
         try {
-          await processDocumentGenerationJob(db, {
+          const result = await processDocumentGenerationJob(db, {
             job,
             storage,
             renderer,
@@ -187,8 +201,51 @@ async function main(): Promise<void> {
             },
           });
           stats.documentsSucceeded += 1;
+          if (result?.documentId) {
+            await publishNotificationEvent(db, {
+              tenantId: job.tenantId,
+              eventCode: 'DOCUMENT_GENERATED',
+              resourceType: job.sourceType,
+              resourceId: job.sourceId,
+              idempotencyKey: `DOCUMENT_GENERATED:${result.documentId}`,
+              createdBy: job.requestedBy,
+              context: {
+                ownerUserId: job.requestedBy,
+                recipientUserId: job.requestedBy,
+                document: {
+                  id: result.documentId,
+                  typeCode: job.documentTypeCode,
+                },
+                notification: {
+                  title: 'Document generated',
+                  message: `${job.documentTypeCode} ready`,
+                  eventCode: 'DOCUMENT_GENERATED',
+                },
+                route: { key: 'document.detail', params: { resourceId: result.documentId } },
+              },
+            }).catch(() => undefined);
+          }
         } catch (err) {
           await markDocumentJobFailure(db, { job, err, config: docConfig });
+          stats.lastError = err instanceof Error ? err.message : String(err);
+        }
+      }
+
+      const claimedNotifs = await claimNotificationDeliveries(db, {
+        workerId,
+        config: notifConfig,
+      });
+      for (const delivery of claimedNotifs) {
+        stats.notificationsProcessed += 1;
+        try {
+          await processNotificationDelivery(db, { delivery, providers });
+          stats.notificationsSucceeded += 1;
+        } catch (err) {
+          await markNotificationDeliveryFailure(db, {
+            delivery,
+            err,
+            config: notifConfig,
+          });
           stats.lastError = err instanceof Error ? err.message : String(err);
         }
       }
@@ -200,7 +257,13 @@ async function main(): Promise<void> {
       console.error('[worker] poll failed', stats.lastError);
     }
 
-    await sleep(Math.min(financeConfig.pollIntervalMs, docConfig.pollIntervalMs));
+    await sleep(
+      Math.min(
+        financeConfig.pollIntervalMs,
+        docConfig.pollIntervalMs,
+        notifConfig.pollIntervalMs,
+      ),
+    );
   }
 }
 

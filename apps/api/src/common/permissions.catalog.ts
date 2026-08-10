@@ -193,6 +193,22 @@ export const PHASE17_PERMISSIONS = [
   { resource: 'WORKFLOW', action: 'TASK_RELEASE', description: 'Release claimed workflow tasks' },
 ] as const;
 
+export const PHASE18_PERMISSIONS = [
+  { resource: 'NOTIFICATION', action: 'VIEW', description: 'View notification definitions' },
+  { resource: 'NOTIFICATION', action: 'CREATE', description: 'Create notification definitions' },
+  { resource: 'NOTIFICATION', action: 'EDIT', description: 'Edit notification definitions' },
+  { resource: 'NOTIFICATION', action: 'VALIDATE', description: 'Validate notification versions/templates' },
+  { resource: 'NOTIFICATION', action: 'PUBLISH', description: 'Publish notification definitions/templates' },
+  { resource: 'NOTIFICATION', action: 'SEND', description: 'Publish notification events / send' },
+  { resource: 'NOTIFICATION', action: 'RETRY', description: 'Retry failed notification deliveries' },
+  { resource: 'NOTIFICATION', action: 'PROVIDER_MANAGE', description: 'Manage notification providers' },
+  { resource: 'NOTIFICATION', action: 'TEMPLATE_VIEW', description: 'View notification templates' },
+  { resource: 'NOTIFICATION', action: 'TEMPLATE_CREATE', description: 'Create notification templates' },
+  { resource: 'NOTIFICATION', action: 'TEMPLATE_EDIT', description: 'Edit notification templates' },
+  { resource: 'NOTIFICATION', action: 'DELIVERY_VIEW', description: 'View notification deliveries and dashboard' },
+  { resource: 'NOTIFICATION', action: 'PREFERENCE_MANAGE', description: 'Manage own notification preferences' },
+] as const;
+
 export const PLATFORM_PERMISSIONS = [
   ...PHASE2_PERMISSIONS,
   ...PHASE3_PERMISSIONS,
@@ -209,6 +225,7 @@ export const PLATFORM_PERMISSIONS = [
   ...PHASE14_PERMISSIONS,
   ...PHASE16_PERMISSIONS,
   ...PHASE17_PERMISSIONS,
+  ...PHASE18_PERMISSIONS,
 ] as const;
 
 export type PlatformPermissionDef = (typeof PLATFORM_PERMISSIONS)[number];

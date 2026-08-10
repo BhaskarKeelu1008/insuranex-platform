@@ -144,6 +144,9 @@ importers:
       '@insuranex/form-engine':
         specifier: workspace:*
         version: link:../../packages/form-engine
+      '@insuranex/notification-engine':
+        specifier: workspace:*
+        version: link:../../packages/notification-engine
       '@insuranex/payment-engine':
         specifier: workspace:*
         version: link:../../packages/payment-engine
@@ -351,6 +354,9 @@ importers:
       '@insuranex/finance-outbox':
         specifier: workspace:*
         version: link:../../packages/finance-outbox
+      '@insuranex/notification-engine':
+        specifier: workspace:*
+        version: link:../../packages/notification-engine
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -668,10 +674,19 @@ importers:
 
   packages/notification-engine:
     dependencies:
+      '@insuranex/database':
+        specifier: workspace:*
+        version: link:../../database
       '@insuranex/shared':
         specifier: workspace:*
         version: link:../shared
+      drizzle-orm:
+        specifier: ^0.44.4
+        version: 0.44.7(@types/pg@8.21.0)(pg@8.22.0)
     devDependencies:
+      '@types/node':
+        specifier: ^22.17.0
+        version: 22.20.1
       typescript:
         specifier: ^5.9.2
         version: 5.9.3

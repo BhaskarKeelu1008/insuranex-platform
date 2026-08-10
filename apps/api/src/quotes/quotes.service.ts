@@ -30,6 +30,7 @@ import {
   quoteRuleResults,
   quotes,
   quoteVersions,
+  users,
   type Database,
 } from '@insuranex/database';
 import { AppError } from '@insuranex/shared';
@@ -40,6 +41,7 @@ import { buildPageMeta, parsePageParams } from '../common/pagination';
 import { RequestContext } from '../common/request-context';
 import { DATABASE } from '../database/database.tokens';
 import { InsuranceService } from '../insurance/insurance.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { WorkflowsService } from '../workflows/workflows.service';
 import type { ApproveDeclineDto, CreateQuoteDto, UpdateQuoteDto } from './quotes.dto';
 
@@ -56,6 +58,9 @@ export class QuotesService {
     @Optional()
     @Inject(forwardRef(() => WorkflowsService))
     private readonly workflows?: WorkflowsService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notifications?: NotificationsService,
   ) {}
 
   async listQuotes(query?: { page?: string | number; pageSize?: string | number }) {
@@ -1150,21 +1155,69 @@ export class QuotesService {
     currencyCode: string,
     productId: string,
   ) {
-    if (!this.workflows) return;
-    try {
-      await this.workflows.startWorkflow({
-        workflowCode: 'QUOTE_APPROVAL',
-        resourceType: 'QUOTE',
-        resourceId: quoteId,
-        productId,
-        context: {
-          premium: premium ?? '0',
-          currencyCode,
-        },
-        idempotencyKey: `QUOTE_APPROVAL:${quoteId}`,
-      });
-    } catch {
-      // Workflow start is best-effort when template missing or already started
+    const { tenantId, userId } = RequestContext.requirePrincipal();
+    if (this.workflows) {
+      try {
+        await this.workflows.startWorkflow({
+          workflowCode: 'QUOTE_APPROVAL',
+          resourceType: 'QUOTE',
+          resourceId: quoteId,
+          productId,
+          context: {
+            premium: premium ?? '0',
+            currencyCode,
+          },
+          idempotencyKey: `QUOTE_APPROVAL:${quoteId}`,
+        });
+      } catch {
+        // Workflow start is best-effort when template missing or already started
+      }
+    }
+
+    // Phase 18 — QUOTE_APPROVAL_REQUIRED notification (durable, not in provider TX)
+    if (this.notifications) {
+      try {
+        const [quote] = await this.db.select().from(quotes).where(eq(quotes.id, quoteId)).limit(1);
+        let ownerEmail: string | undefined;
+        if (quote?.createdBy) {
+          const [u] = await this.db
+            .select({ email: users.email })
+            .from(users)
+            .where(eq(users.id, quote.createdBy))
+            .limit(1);
+          ownerEmail = u?.email;
+        }
+        await this.notifications.publishInternal({
+          tenantId,
+          eventCode: 'QUOTE_APPROVAL_REQUIRED',
+          resourceType: 'QUOTE',
+          resourceId: quoteId,
+          idempotencyKey: `QUOTE_APPROVAL_REQUIRED:${quoteId}:v${quote?.currentVersionNumber ?? 1}`,
+          createdBy: userId,
+          context: {
+            ownerUserId: quote?.createdBy ?? userId,
+            ownerUserEmail: ownerEmail,
+            recipientUserId: quote?.createdBy ?? userId,
+            roleUserIds: [userId],
+            userEmails: ownerEmail && quote?.createdBy ? { [quote.createdBy]: ownerEmail } : {},
+            quote: {
+              quoteNumber: quote?.quoteNumber,
+              status: quote?.status,
+              premium: premium ?? '0',
+              currencyCode,
+            },
+            notification: {
+              title: 'Quote approval required',
+              message: `Quote ${quote?.quoteNumber ?? quoteId} requires approval`,
+              eventCode: 'QUOTE_APPROVAL_REQUIRED',
+            },
+            action: { label: 'Review quote', routeKey: 'quote.detail' },
+            route: { key: 'quote.detail', params: { resourceId: quoteId } },
+          },
+        });
+      } catch {
+        // notification publish is best-effort
+      }
     }
   }
 }

@@ -1,4 +1,4 @@
-import { Inject, Injectable, forwardRef } from '@nestjs/common';
+import { Inject, Injectable, Optional, forwardRef } from '@nestjs/common';
 import {
   LocalDevelopmentStorage,
   type DocumentStorage,
@@ -23,6 +23,7 @@ import {
   producers,
   quotes,
   quoteVersions,
+  users,
   type Database,
 } from '@insuranex/database';
 import { decimalIsNonZero } from '@insuranex/rating-engine';
@@ -37,6 +38,7 @@ import { CommissionService } from '../commission/commission.service';
 import { DATABASE } from '../database/database.tokens';
 import { DocumentsService } from '../documents/documents.service';
 import { FinanceService } from '../finance/finance.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ReinsuranceService } from '../reinsurance/reinsurance.service';
 import { QuotesService } from '../quotes/quotes.service';
 import type { GenerateDocumentDto, IssueFromQuoteDto } from './policies.dto';
@@ -57,6 +59,9 @@ export class PoliciesService {
     private readonly finance: FinanceService,
     private readonly commission: CommissionService,
     private readonly documentsService: DocumentsService,
+    @Optional()
+    @Inject(forwardRef(() => NotificationsService))
+    private readonly notifications?: NotificationsService,
   ) {
     const root =
       process.env.DOCUMENT_STORAGE_ROOT ??
@@ -538,6 +543,54 @@ export class PoliciesService {
       result: 'SUCCESS',
       metadata: { policyId },
     });
+
+    // Phase 18 — POLICY_ISSUED notification
+    if (this.notifications) {
+      try {
+        const issued = await this.getPolicy(policyId);
+        let ownerEmail: string | undefined;
+        if (issued.policy.createdBy) {
+          const [u] = await this.db
+            .select({ email: users.email })
+            .from(users)
+            .where(eq(users.id, issued.policy.createdBy))
+            .limit(1);
+          ownerEmail = u?.email;
+        }
+        await this.notifications.publishInternal({
+          tenantId,
+          eventCode: 'POLICY_ISSUED',
+          resourceType: 'POLICY',
+          resourceId: policyId,
+          idempotencyKey: `POLICY_ISSUED:${policyId}:v${issued.policy.currentVersionNumber}`,
+          createdBy: userId,
+          context: {
+            ownerUserId: issued.policy.createdBy ?? userId,
+            ownerUserEmail: ownerEmail,
+            customerEmail: ownerEmail,
+            recipientUserId: issued.policy.createdBy ?? userId,
+            policy: {
+              policyNumber: issued.policy.policyNumber,
+              status: issued.policy.status,
+              premium: issued.currentVersion?.totalPayable ?? '0',
+              currencyCode: issued.policy.currencyCode,
+              startDate: issued.policy.effectiveFrom,
+              endDate: issued.policy.effectiveTo,
+            },
+            customer: { name: issued.policy.customerDisplayName },
+            notification: {
+              title: 'Policy issued',
+              message: `Policy ${issued.policy.policyNumber} has been issued`,
+              eventCode: 'POLICY_ISSUED',
+            },
+            action: { label: 'View policy', routeKey: 'policy.detail' },
+            route: { key: 'policy.detail', params: { resourceId: policyId } },
+          },
+        });
+      } catch {
+        // best-effort
+      }
+    }
 
     return this.getPolicy(policyId);
   }

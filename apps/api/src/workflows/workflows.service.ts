@@ -674,6 +674,16 @@ export class WorkflowsService implements OnModuleInit {
       resourceId: id,
       result: 'SUCCESS',
     });
+    const instance = await this.requireInstance(tenantId, task.workflowInstanceId);
+    void this.notify({
+      type: 'WorkflowTaskAssigned',
+      tenantId,
+      workflowInstanceId: task.workflowInstanceId,
+      taskId: id,
+      resourceType: instance.resourceType,
+      resourceId: instance.resourceId,
+      payload: { assignedUserId: userId },
+    });
     return updated;
   }
 

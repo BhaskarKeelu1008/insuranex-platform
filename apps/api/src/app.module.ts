@@ -27,6 +27,7 @@ import { DistributionModule } from './distribution/distribution.module';
 import { CommissionModule } from './commission/commission.module';
 import { DocumentsModule } from './documents/documents.module';
 import { WorkflowsModule } from './workflows/workflows.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { WorkflowsModule } from './workflows/workflows.module';
     CommissionModule,
     DocumentsModule,
     WorkflowsModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
