@@ -16,5 +16,6 @@ Architecture Decision Records for InsuraNex.
 | [010](./010-transactional-outbox.md) | Transactional outbox for financial events | Accepted |
 | [011](./011-platform-hardening.md) | Platform hardening (money, tenant, CORS, rate limit) | Accepted |
 | [012](./012-document-engine.md) | Production document engine + template CMS | Accepted |
+| [013](./013-workflow-engine.md) | Generic configuration-driven workflow engine | Accepted |
 
 New ADRs must be numbered monotonically and linked here.

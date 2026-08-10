@@ -66,6 +66,14 @@ import {
   GeneratedDocumentsPage,
   VariablesPage,
 } from './pages/documents/DocumentsPages';
+import {
+  WorkflowDashboardPage,
+  WorkflowDefinitionDetailPage,
+  WorkflowDefinitionsPage,
+  WorkflowInstanceDetailPage,
+  WorkflowInstancesPage,
+  WorkflowTasksPage,
+} from './pages/workflows/WorkflowPages';
 import { LoginPage } from './pages/LoginPage';
 import { PermissionsPage } from './pages/PermissionsPage';
 import { RolesPage } from './pages/RolesPage';
@@ -159,6 +167,12 @@ export function App() {
             <Route path="/documents/templates/:id" element={<DocumentTemplateDetailPage />} />
             <Route path="/documents/generated" element={<GeneratedDocumentsPage />} />
             <Route path="/documents/variables" element={<VariablesPage />} />
+            <Route path="/workflows" element={<WorkflowDashboardPage />} />
+            <Route path="/workflows/definitions" element={<WorkflowDefinitionsPage />} />
+            <Route path="/workflows/definitions/:id" element={<WorkflowDefinitionDetailPage />} />
+            <Route path="/workflows/tasks" element={<WorkflowTasksPage />} />
+            <Route path="/workflows/instances" element={<WorkflowInstancesPage />} />
+            <Route path="/workflows/instances/:id" element={<WorkflowInstanceDetailPage />} />
             <Route path="/experience" element={<ExperiencePage />} />
             <Route path="/security/users" element={<UsersPage />} />
             <Route path="/security/roles" element={<RolesPage />} />
