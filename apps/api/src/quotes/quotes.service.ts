@@ -283,7 +283,7 @@ export class QuotesService {
     const nextVersionNumber = quote.currentVersionNumber + 1;
 
     await this.db.transaction(async (tx) => {
-      if (dto.customer?.displayName || dto.customer?.partyType) {
+      if (dto.customer) {
         await tx
           .update(quotes)
           .set({
@@ -300,8 +300,8 @@ export class QuotesService {
             .set({
               displayName: dto.customer.displayName ?? quote.customerDisplayName,
               partyType: dto.customer.partyType ?? quote.customerPartyType,
-              email: dto.customer.email ?? undefined,
-              phone: dto.customer.phone ?? undefined,
+              ...(dto.customer.email !== undefined ? { email: dto.customer.email } : {}),
+              ...(dto.customer.phone !== undefined ? { phone: dto.customer.phone } : {}),
               updatedBy: userId,
               updatedAt: new Date(),
             })
@@ -782,8 +782,31 @@ export class QuotesService {
     const fieldMeta = snapshot ? await this.loadFieldMeta(tenantId, snapshot) : {};
     const runtimeFields = snapshot ? resolveQuoteRuntimeFields(snapshot, fieldMeta) : [];
 
+    let customer: {
+      id: string;
+      email: string | null;
+      phone: string | null;
+      externalRef: string | null;
+      locale: string | null;
+    } | null = null;
+    if (quote.customerId) {
+      const [row] = await this.db
+        .select({
+          id: customers.id,
+          email: customers.email,
+          phone: customers.phone,
+          externalRef: customers.externalRef,
+          locale: customers.locale,
+        })
+        .from(customers)
+        .where(and(eq(customers.id, quote.customerId), eq(customers.tenantId, tenantId)))
+        .limit(1);
+      customer = row ?? null;
+    }
+
     return {
       quote,
+      customer,
       product: product[0] ?? null,
       currentVersion: version,
       risks,

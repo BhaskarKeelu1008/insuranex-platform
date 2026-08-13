@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, Button, Card, StatusBadge } from '@insuranex/ui';
 
@@ -6,6 +6,17 @@ import { apiFetch } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { StudioPageHeader } from '../../components/StudioPageHeader';
 import { useExperience } from '../../experience/ExperienceContext';
+import {
+  coverLabelKey,
+  formatSequence,
+  parseMoneyForDisplay,
+  resolveMessageKey,
+  resolveRiskSubtitle,
+  resolveRiskTitle,
+  resolveSumInsuredDisplay,
+  riskRoleFallbackKey,
+  riskRoleLabelKey,
+} from '../quotes/quotePresentation';
 
 type PolicyDetail = {
   policy: {
@@ -22,10 +33,12 @@ type PolicyDetail = {
     effectiveTo: string | null;
     issuedAt: string | null;
     quoteId: string;
+    currentVersionNumber?: number;
     snapshot: Record<string, unknown>;
   };
   product: { code: string; nameKey: string } | null;
   quote: { quoteNumber: string } | null;
+  currentVersion?: { versionNumber: number; issuedAt?: string | null };
   risks: Array<{
     id: string;
     riskTypeCode: string;
@@ -33,8 +46,22 @@ type PolicyDetail = {
     sequence: number;
     fieldValues: Record<string, unknown>;
   }>;
-  covers: Array<{ coverCode: string; selected: boolean; mandatory: boolean; assignmentKind: string }>;
+  covers: Array<{
+    coverCode: string;
+    selected: boolean;
+    mandatory: boolean;
+    assignmentKind: string;
+    limitAmount?: string | null;
+    deductibleAmount?: string | null;
+    premiumAmount?: string | null;
+  }>;
   premiumComponents: Array<{ code: string; nameKey: string; amount: string; componentType: string }>;
+  parties?: Array<{
+    id: string;
+    role: string;
+    displayName: string;
+    partySnapshot?: Record<string, unknown>;
+  }>;
   documents: Array<{
     id: string;
     documentType: string;
@@ -63,17 +90,31 @@ type PolicyCommission = {
   totalCommission: string;
 };
 
+function localizeRiskRole(
+  riskTypeCode: string,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  const key = riskRoleLabelKey(riskTypeCode);
+  const label = t(key);
+  return label === key ? t(riskRoleFallbackKey(riskTypeCode)) : label;
+}
+
 export function PolicyDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { hasPermission } = useAuth();
-  const { t, formatCurrencyValue } = useExperience();
+  const { t, formatCurrencyValue, formatDateValue } = useExperience();
   const [detail, setDetail] = useState<PolicyDetail | null>(null);
   const [commission, setCommission] = useState<PolicyCommission | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [docContent, setDocContent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const money = useCallback(
+    (amount: string | number | null | undefined) => formatCurrencyValue(parseMoneyForDisplay(amount)),
+    [formatCurrencyValue],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -123,6 +164,11 @@ export function PolicyDetailPage() {
     }
   }
 
+  const snapCurrency = useMemo(() => {
+    if (!detail) return '';
+    return (detail.policy.snapshot?.currencyCode as string | undefined) || detail.policy.currencyCode;
+  }, [detail]);
+
   if (!detail) {
     return (
       <div>
@@ -132,20 +178,30 @@ export function PolicyDetailPage() {
     );
   }
 
-  const snapCurrency =
-    (detail.policy.snapshot?.currencyCode as string | undefined) || detail.policy.currencyCode;
+  const productName = detail.product ? t(detail.product.nameKey) : t('policies.title');
+  const versionNumber =
+    detail.currentVersion?.versionNumber ?? detail.policy.currentVersionNumber ?? 1;
+  const primaryRiskType = detail.risks[0]?.riskTypeCode ?? 'RISK';
+  const riskSectionTitle = localizeRiskRole(primaryRiskType, t);
+  const policyholder =
+    detail.parties?.find((p) => p.role === 'POLICYHOLDER')?.displayName ??
+    detail.policy.customerDisplayName;
+  const beneficiaries = detail.parties?.filter((p) => p.role === 'BENEFICIARY') ?? [];
+  const selectedCovers = detail.covers.filter((c) => c.selected);
+  const periodFrom = formatDateValue(detail.policy.effectiveFrom);
+  const periodTo = detail.policy.effectiveTo ? formatDateValue(detail.policy.effectiveTo) : '—';
 
   return (
-    <div>
+    <div className="inx-workspace">
       <StudioPageHeader
-        title={detail.policy.policyNumber}
-        description={detail.product ? t(detail.product.nameKey) : t('policies.title')}
+        title={productName}
+        description={`${t('policies.number')}: ${detail.policy.policyNumber}`}
         breadcrumbs={[
           { label: t('nav.policies'), to: '/policies' },
           { label: detail.policy.policyNumber },
         ]}
         actions={
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="inx-workspace__actions">
             {hasPermission('POLICY_TRANSACTION:VIEW') ? (
               <Button variant="secondary" onClick={() => navigate(`/policies/${id}/transactions`)}>
                 {t('txn.list')}
@@ -179,183 +235,260 @@ export function PolicyDetailPage() {
       />
 
       {error ? (
-        <div style={{ marginBottom: '1rem' }}>
+        <div className="inx-workspace__alert">
           <Alert tone="error">{error}</Alert>
         </div>
       ) : null}
       {info ? (
-        <div style={{ marginBottom: '1rem' }}>
+        <div className="inx-workspace__alert">
           <Alert tone="success">{info}</Alert>
         </div>
       ) : null}
 
-      <div style={{ display: 'grid', gap: '1rem' }}>
-        <Card>
-          <h3 style={{ marginTop: 0 }}>{t('policies.overview')}</h3>
-          <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <StatusBadge status={detail.policy.status} />
-            <div>
-              <strong>{t('quotes.currency')}:</strong> {snapCurrency}
-            </div>
-            <div>
-              <strong>{t('policies.effectiveFrom')}:</strong>{' '}
-              {new Date(detail.policy.effectiveFrom).toISOString().slice(0, 10)}
-            </div>
-            <div>
-              <strong>{t('policies.effectiveTo')}:</strong>{' '}
-              {detail.policy.effectiveTo
-                ? new Date(detail.policy.effectiveTo).toISOString().slice(0, 10)
-                : '—'}
-            </div>
-            <div>
-              <strong>{t('policies.issuedAt')}:</strong>{' '}
-              {detail.policy.issuedAt ? new Date(detail.policy.issuedAt).toISOString() : '—'}
-            </div>
-            {detail.quote ? (
-              <div>
-                <strong>{t('quotes.number')}:</strong>{' '}
-                <Link to={`/quotes/${detail.policy.quoteId}`}>{detail.quote.quoteNumber}</Link>
-              </div>
-            ) : null}
+      <div className="inx-workspace__meta">
+        <div className="inx-workspace__meta-main">
+          <div className="inx-workspace__eyebrow">{t('policies.title')}</div>
+          <div className="inx-workspace__quote-number">{detail.policy.policyNumber}</div>
+          <div className="inx-workspace__product">{productName}</div>
+        </div>
+        <div className="inx-workspace__meta-facts">
+          <StatusBadge status={detail.policy.status} />
+          <div>
+            <span className="inx-caption">{t('common.version')}</span>
+            <strong> {versionNumber}</strong>
           </div>
-        </Card>
+          <div>
+            <span className="inx-caption">{t('quotes.currency')}</span>
+            <strong> {snapCurrency}</strong>
+          </div>
+        </div>
+      </div>
 
-        <Card>
-          <h3 style={{ marginTop: 0 }}>{t('policies.customer')}</h3>
-          <p>{detail.policy.customerDisplayName}</p>
-        </Card>
+      <div className="inx-workspace__layout">
+        <div className="inx-workspace__main">
+          <Card header={<h2 className="inx-card-title">{t('policies.overview')}</h2>}>
+            <dl className="inx-review-grid">
+              <div>
+                <dt>{t('quotes.policyholder')}</dt>
+                <dd>{policyholder}</dd>
+              </div>
+              <div>
+                <dt>{t('policies.period')}</dt>
+                <dd>
+                  {periodFrom} – {periodTo}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('quotes.product')}</dt>
+                <dd>{productName}</dd>
+              </div>
+              <div>
+                <dt>{t('policies.issuedAt')}</dt>
+                <dd>{detail.policy.issuedAt ? formatDateValue(detail.policy.issuedAt) : '—'}</dd>
+              </div>
+              {detail.quote ? (
+                <div>
+                  <dt>{t('quotes.number')}</dt>
+                  <dd>
+                    <Link to={`/quotes/${detail.policy.quoteId}`}>{detail.quote.quoteNumber}</Link>
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          </Card>
 
-        <Card>
-          <h3 style={{ marginTop: 0 }}>{t('policies.risks')}</h3>
-          {detail.risks.map((r) => (
-            <div key={r.id} style={{ marginBottom: 12 }}>
-              <strong>
-                {r.displayName} ({r.riskTypeCode})
-              </strong>
-              <pre style={{ whiteSpace: 'pre-wrap', fontSize: 12 }}>
-                {JSON.stringify(r.fieldValues ?? {}, null, 2)}
-              </pre>
+          <Card header={<h2 className="inx-card-title">{t('quotes.policyholder')}</h2>}>
+            <p className="inx-workspace__lead">{policyholder}</p>
+            <div className="inx-caption">{t('policies.snapshotHint')}</div>
+          </Card>
+
+          <Card header={<h2 className="inx-card-title">{riskSectionTitle}</h2>}>
+            <div className="inx-risk-list">
+              {detail.risks.map((risk) => {
+                const values = risk.fieldValues ?? {};
+                const title = resolveRiskTitle(
+                  values,
+                  risk.displayName,
+                  risk.riskTypeCode,
+                  risk.sequence,
+                  t,
+                );
+                const subtitle = resolveRiskSubtitle(values, [], t, money);
+                const sumInsured = resolveSumInsuredDisplay(values);
+                const roleLabel = localizeRiskRole(risk.riskTypeCode, t);
+                return (
+                  <article key={risk.id} className="inx-risk-card inx-risk-card--readonly">
+                    <header className="inx-risk-card__header">
+                      <div>
+                        <div className="inx-risk-card__eyebrow">
+                          {roleLabel} {formatSequence(risk.sequence)}
+                        </div>
+                        <div className="inx-risk-card__title">{title}</div>
+                        {subtitle ? <div className="inx-risk-card__subtitle">{subtitle}</div> : null}
+                      </div>
+                      {sumInsured ? (
+                        <div className="inx-risk-card__si">
+                          <span className="inx-caption">{t('quotes.coverage.sumInsured')}</span>
+                          <strong>{money(sumInsured)}</strong>
+                        </div>
+                      ) : null}
+                    </header>
+                    {Object.keys(values).length ? (
+                      <div className="inx-risk-card__body">
+                        <dl className="inx-field-readout">
+                          {Object.entries(values).map(([code, raw]) => (
+                            <div key={code}>
+                              <dt>{t(`field.${code}.label`) === `field.${code}.label` ? code : t(`field.${code}.label`)}</dt>
+                              <dd>
+                                {resolveSumInsuredDisplay({ [code]: raw }) != null &&
+                                (code.toLowerCase().includes('sum') ||
+                                  code.toLowerCase().includes('value'))
+                                  ? money(String(raw ?? ''))
+                                  : String(raw ?? '—')}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+                    ) : null}
+                  </article>
+                );
+              })}
             </div>
-          ))}
-        </Card>
+          </Card>
 
-        <Card>
-          <h3 style={{ marginTop: 0 }}>{t('policies.covers')}</h3>
-          <ul>
-            {detail.covers
-              .filter((c) => c.selected)
-              .map((c) => (
-                <li key={c.coverCode}>
-                  {t(`cover.${c.coverCode.toLowerCase()}`)} ({c.coverCode})
-                  {c.mandatory ? ` — ${t('quotes.mandatory')}` : ''}
-                </li>
-              ))}
-          </ul>
-        </Card>
+          {beneficiaries.length ? (
+            <Card header={<h2 className="inx-card-title">{t('quotes.beneficiaries')}</h2>}>
+              <div className="inx-table-wrap">
+                <table className="inx-table">
+                  <thead>
+                    <tr>
+                      <th>{t('quotes.beneficiary.name')}</th>
+                      <th>{t('quotes.beneficiary.role')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {beneficiaries.map((b) => (
+                      <tr key={b.id}>
+                        <td>{b.displayName}</td>
+                        <td>{t(`policies.partyRole.${b.role}`)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          ) : null}
 
-        <Card>
-          <h3 style={{ marginTop: 0 }}>{t('policies.premium')}</h3>
-          <div style={{ display: 'grid', gap: 6, maxWidth: 420 }}>
-            {detail.premiumComponents
-              .filter((c) => c.componentType !== 'TOTAL')
-              .map((c) => (
-                <div key={c.code} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{t(c.nameKey)}</span>
-                  <span>
-                    {formatCurrencyValue(Number(c.amount))} {snapCurrency}
-                  </span>
+          <Card header={<h2 className="inx-card-title">{t('quotes.selectedCoverages')}</h2>}>
+            <div className="inx-cover-list">
+              {selectedCovers.map((cover) => (
+                <div key={cover.coverCode} className="inx-cover-card inx-cover-card--selected">
+                  <div className="inx-cover-card__body">
+                    <div className="inx-cover-card__title">{t(coverLabelKey(cover.coverCode))}</div>
+                    <div className="inx-cover-card__meta">
+                      {cover.mandatory ? <span>{t('quotes.mandatory')}</span> : null}
+                      <span className="inx-caption">{cover.coverCode}</span>
+                    </div>
+                    {cover.limitAmount ? (
+                      <div className="inx-cover-card__limit">
+                        {t('quotes.coverage.limit')}: {money(cover.limitAmount)}
+                      </div>
+                    ) : null}
+                    {cover.deductibleAmount ? (
+                      <div className="inx-cover-card__limit">
+                        {t('quotes.coverage.deductible')}: {money(cover.deductibleAmount)}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
               ))}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                borderTop: '1px solid var(--inx-border, #e5e7eb)',
-                paddingTop: 8,
-                fontWeight: 700,
-              }}
-            >
-              <span>{t('quotes.premium.total_payable')}</span>
-              <span>
-                {formatCurrencyValue(Number(detail.policy.totalPayable || 0))} {snapCurrency}
-              </span>
             </div>
-          </div>
-        </Card>
-
-        {hasPermission('COMMISSION:VIEW') && commission ? (
-          <Card>
-            <h3 style={{ marginTop: 0 }}>{t('commission.policy.title')}</h3>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', fontSize: 14, marginBottom: 12 }}>
-              <div>
-                <strong>{t('distribution.channels.title')}:</strong>{' '}
-                {commission.policy.distributionChannelCode ?? '—'}
-              </div>
-              <div>
-                <strong>{t('distribution.producers.title')}:</strong>{' '}
-                {commission.policy.producerCode ? (
-                  commission.policy.producerId ? (
-                    <Link to={`/distribution/producers/${commission.policy.producerId}`}>
-                      {commission.policy.producerCode}
-                    </Link>
-                  ) : (
-                    commission.policy.producerCode
-                  )
-                ) : (
-                  '—'
-                )}
-              </div>
-              <div>
-                <strong>{t('commission.policy.total')}:</strong>{' '}
-                {formatCurrencyValue(Number(commission.totalCommission))} {commission.policy.currencyCode}
-              </div>
-            </div>
-            {commission.transactions.length > 0 ? (
-              <div style={{ fontSize: 13 }}>
-                <div style={{ opacity: 0.7, marginBottom: 6 }}>{t('commission.transactions.title')}</div>
-                <ul style={{ margin: 0, paddingLeft: 18 }}>
-                  {commission.transactions.map((tx) => (
-                    <li key={tx.id} style={{ marginBottom: 4 }}>
-                      {t(`commission.transactionType.${tx.transactionType}`) || tx.transactionType} —{' '}
-                      {formatCurrencyValue(Number(tx.commissionAmount))} {tx.currencyCode}{' '}
-                      <StatusBadge status={tx.status} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>{t('commission.policy.noTransactions')}</p>
-            )}
           </Card>
-        ) : null}
 
-        <Card>
-          <h3 style={{ marginTop: 0 }}>{t('policies.documents')}</h3>
-          <ul>
-            {detail.documents.map((d) => (
-              <li key={d.id} style={{ marginBottom: 8 }}>
-                {t(`policies.doc.${d.documentType}`)} — {d.fileName}{' '}
-                {hasPermission('POLICY:DOCUMENT_VIEW') ? (
-                  <Button variant="secondary" onClick={() => void viewDoc(d.id)}>
-                    {t('policies.viewDocument')}
-                  </Button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {docContent ? (
-            <pre
-              style={{
-                whiteSpace: 'pre-wrap',
-                background: 'var(--inx-surface-muted, #f8fafc)',
-                padding: 12,
-                borderRadius: 8,
-              }}
-            >
-              {docContent}
-            </pre>
+          <Card header={<h2 className="inx-card-title">{t('policies.documents')}</h2>}>
+            <div className="inx-doc-list">
+              {detail.documents.length === 0 ? (
+                <p className="inx-caption">{t('policies.documentsEmpty')}</p>
+              ) : (
+                detail.documents.map((d) => (
+                  <div key={d.id} className="inx-doc-row">
+                    <div>
+                      <div className="inx-doc-row__title">{t(`policies.doc.${d.documentType}`)}</div>
+                      <div className="inx-caption">
+                        {d.fileName} · {new Date(d.generatedAt).toISOString().slice(0, 10)}
+                      </div>
+                    </div>
+                    {hasPermission('POLICY:DOCUMENT_VIEW') ? (
+                      <Button variant="secondary" size="sm" onClick={() => void viewDoc(d.id)}>
+                        {t('policies.viewDocument')}
+                      </Button>
+                    ) : null}
+                  </div>
+                ))
+              )}
+            </div>
+            {docContent ? (
+              <pre className="inx-doc-preview">{docContent}</pre>
+            ) : null}
+          </Card>
+
+          {hasPermission('COMMISSION:VIEW') && commission ? (
+            <Card header={<h2 className="inx-card-title">{t('commission.policy.title')}</h2>}>
+            <dl className="inx-review-grid">
+              <div>
+                <dt>{t('distribution.channels.title')}</dt>
+                <dd>{commission.policy.distributionChannelCode ?? '—'}</dd>
+              </div>
+              <div>
+                <dt>{t('distribution.producers.title')}</dt>
+                <dd>
+                  {commission.policy.producerCode ? (
+                    commission.policy.producerId ? (
+                      <Link to={`/distribution/producers/${commission.policy.producerId}`}>
+                        {commission.policy.producerCode}
+                      </Link>
+                    ) : (
+                      commission.policy.producerCode
+                    )
+                  ) : (
+                    '—'
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('commission.policy.total')}</dt>
+                <dd>
+                  {money(commission.totalCommission)} {commission.policy.currencyCode}
+                </dd>
+              </div>
+            </dl>
+            </Card>
           ) : null}
-        </Card>
+        </div>
+
+        <aside className="inx-workspace__side">
+          <Card className="inx-premium-card" header={<h2 className="inx-card-title">{t('policies.premium')}</h2>}>
+            <div className="inx-premium-lines">
+              {detail.premiumComponents
+                .filter((c) => c.componentType !== 'TOTAL')
+                .map((c) => (
+                  <div key={c.code} className="inx-premium-line">
+                    <span>{t(resolveMessageKey(c.nameKey))}</span>
+                    <span>
+                      {money(c.amount)} {snapCurrency}
+                    </span>
+                  </div>
+                ))}
+              <div className="inx-premium-total">
+                <span>{t('quotes.premium.totalPremium')}</span>
+                <strong>
+                  {money(detail.policy.totalPayable)} {snapCurrency}
+                </strong>
+              </div>
+            </div>
+          </Card>
+        </aside>
       </div>
     </div>
   );

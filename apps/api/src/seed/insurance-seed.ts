@@ -413,6 +413,10 @@ export async function seedTenantInsurance(
     { code: 'drone.model', name: 'Drone Model', label: 'Drone Model', technicalType: 'TEXT' as const, semanticType: 'MODEL' },
     { code: 'drone.value', name: 'Drone Value', label: 'Drone Value', technicalType: 'CURRENCY' as const, semanticType: 'MONEY_AMOUNT' },
     { code: 'drone.usage', name: 'Drone Usage', label: 'Drone Usage', technicalType: 'SELECT' as const, semanticType: 'USAGE_CODE' },
+    { code: 'person.fullName', name: 'Full Name', label: 'Full Name', technicalType: 'TEXT' as const, semanticType: 'PERSON_NAME' },
+    { code: 'person.relationship', name: 'Relationship', label: 'Relationship', technicalType: 'TEXT' as const, semanticType: 'RELATIONSHIP' },
+    { code: 'person.dateOfBirth', name: 'Date of Birth', label: 'Date of Birth', technicalType: 'DATE' as const, semanticType: 'DATE_OF_BIRTH' },
+    { code: 'person.gender', name: 'Gender', label: 'Gender', technicalType: 'SELECT' as const, semanticType: 'GENDER' },
   ];
 
   const fieldItems: Record<string, { id: string }> = {};
@@ -494,6 +498,7 @@ export async function seedTenantInsurance(
     if (!p) return;
     await assignCover(db, opts.tenantId, p.id, null, platform.covers.PERSONAL_ACCIDENT!.id, 'MANDATORY', true, 1);
     await assignRisk(db, opts.tenantId, p.id, platform.risks.PERSON!.id, true, 1);
+    await assignPersonRiskFields(db, opts.tenantId, platform.risks.PERSON!.id, fieldItems);
   });
 
   await ensureProduct(db, {
@@ -507,7 +512,9 @@ export async function seedTenantInsurance(
   }).then(async (p) => {
     if (!p) return;
     await assignCover(db, opts.tenantId, p.id, null, platform.covers.MATERNITY!.id, 'EXTENSION', false, 1);
+    await assignCover(db, opts.tenantId, p.id, null, platform.covers.PERSONAL_ACCIDENT!.id, 'MANDATORY', true, 2);
     await assignRisk(db, opts.tenantId, p.id, platform.risks.PERSON!.id, true, 1);
+    await assignPersonRiskFields(db, opts.tenantId, platform.risks.PERSON!.id, fieldItems);
   });
 
   if (opts.includeDrone) {
@@ -531,6 +538,27 @@ export async function seedTenantInsurance(
         await assignField(db, opts.tenantId, 'PRODUCT', drone.id, fieldItems[code]!.id, 'main', order++, true);
       }
     }
+  }
+}
+
+async function assignPersonRiskFields(
+  db: Db,
+  tenantId: string,
+  personRiskTypeId: string,
+  fieldItems: Record<string, { id: string }>,
+) {
+  const codes = [
+    'person.fullName',
+    'person.relationship',
+    'person.dateOfBirth',
+    'person.gender',
+    'risk.sumInsured',
+  ];
+  let order = 1;
+  for (const code of codes) {
+    const item = fieldItems[code];
+    if (!item) continue;
+    await assignField(db, tenantId, 'RISK_TYPE', personRiskTypeId, item.id, 'person', order++, true);
   }
 }
 
