@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react';
+import { Users } from 'lucide-react';
 import { Alert, Button, Card, ConfirmDialog, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
@@ -81,6 +82,7 @@ export function UsersPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<Users />}
         title={t('users.title')}
         description={t('users.description')}
         breadcrumbs={[

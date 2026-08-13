@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 
-export type CardVariant = 'default' | 'elevated' | 'interactive' | 'metric' | 'warning' | 'success' | 'info';
+export type CardVariant = 'default' | 'elevated' | 'interactive' | 'metric' | 'warning' | 'success' | 'info' | 'accent';
 
 export type CardProps = HTMLAttributes<HTMLDivElement> & {
   variant?: CardVariant;
@@ -12,7 +12,9 @@ export function Card({ variant = 'default', header, footer, children, className,
   const classes = [
     'inx-card',
     variant === 'elevated' || variant === 'metric' ? 'inx-card--elevated' : '',
+    variant === 'metric' ? 'inx-card--metric' : '',
     variant === 'interactive' ? 'inx-card--interactive' : '',
+    variant === 'accent' ? 'inx-card--accent' : '',
     className ?? '',
   ]
     .filter(Boolean)
@@ -27,18 +29,22 @@ export function Card({ variant = 'default', header, footer, children, className,
   );
 }
 
+export type MetricTone = 'accent' | 'success' | 'info' | 'warning' | 'purple';
+
 export function MetricCard({
   label,
   value,
   hint,
+  tone = 'accent',
 }: {
   label: string;
   value: string | number;
   hint?: string;
+  tone?: MetricTone;
 }) {
   return (
     <Card variant="metric">
-      <div className="inx-metric">
+      <div className={`inx-metric inx-metric--${tone}`}>
         <div className="inx-metric__label">{label}</div>
         <div className="inx-metric__value">{value}</div>
         {hint ? <div className="inx-caption">{hint}</div> : null}

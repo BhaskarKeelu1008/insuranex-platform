@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Package } from 'lucide-react';
 import { Alert, Button, DataTable, EmptyState, StatusBadge } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
@@ -56,6 +57,7 @@ export function ProductsListPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<Package />}
         title={t('insurance.products.title')}
         description={t('insurance.products.description')}
         breadcrumbs={[

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FormInput } from 'lucide-react';
 import { Alert, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
@@ -72,6 +73,7 @@ export function FormsListPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<FormInput />}
         title={t('forms.title')}
         description={t('forms.description')}
         breadcrumbs={[{ label: t('nav.configuration') }, { label: t('forms.title') }]}

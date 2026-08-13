@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { Shield } from 'lucide-react';
 import { Alert, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
@@ -70,6 +71,7 @@ export function LobsPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<Shield />}
         title={t('insurance.lobs.title')}
         description={t('insurance.lobs.description')}
         breadcrumbs={[

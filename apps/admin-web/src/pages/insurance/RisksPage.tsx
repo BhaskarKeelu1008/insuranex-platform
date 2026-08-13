@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { Alert, Badge, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
@@ -70,6 +71,7 @@ export function RisksPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<AlertTriangle />}
         title={t('insurance.risks.title')}
         description={t('insurance.risks.description')}
         breadcrumbs={[

@@ -83,6 +83,11 @@ const NAV: NavGroup[] = [
       { to: '/insurance/covers', labelKey: 'nav.covers', icon: ShieldCheck, permission: 'INSURANCE_COVER:VIEW' },
       { to: '/insurance/risks', labelKey: 'nav.risks', icon: AlertTriangle, permission: 'INSURANCE_RISK:VIEW' },
       { to: '/insurance/templates', labelKey: 'nav.templates', icon: Copy, permission: 'INSURANCE_TEMPLATE:VIEW' },
+    ],
+  },
+  {
+    labelKey: 'nav.reinsurance',
+    items: [
       { to: '/reinsurance/programs', labelKey: 'nav.riPrograms', icon: Boxes, permission: 'REINSURANCE:VIEW' },
       { to: '/reinsurance/treaties', labelKey: 'nav.riTreaties', icon: ClipboardList, permission: 'REINSURANCE:VIEW' },
       { to: '/reinsurance/reinsurers', labelKey: 'nav.riReinsurers', icon: Users, permission: 'REINSURANCE:VIEW' },
@@ -255,7 +260,7 @@ export function StudioLayout() {
         <div className="inx-sidebar__brand">
           <BrandLogo logoUrl={context?.theme.branding.logoUrl} height={32} className="inx-sidebar__logo" alt="" />
           {!collapsed || mobileOpen ? (
-            <div style={{ minWidth: 0 }}>
+            <div style={{ minWidth: 0, color: 'var(--inx-color-on-primary)' }}>
               <div style={{ fontWeight: 650, fontSize: '0.92rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {productName}
               </div>

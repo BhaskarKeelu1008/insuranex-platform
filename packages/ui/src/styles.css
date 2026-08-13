@@ -5,15 +5,18 @@
  */
 
 :root {
-  --inx-color-primary: #0f172a;
-  --inx-color-secondary: #334155;
-  --inx-color-accent: #0369a1;
-  --inx-color-background: #f1f5f9;
+  /* Brand — deep professional navy / sky accent (overridable by Experience theme) */
+  --inx-color-primary: #0b1f3a;
+  --inx-color-secondary: #1e3a5f;
+  --inx-color-accent: #0e7490;
+  --inx-color-background: #eef2f7;
   --inx-color-surface: #ffffff;
   --inx-color-text: #0f172a;
   --inx-color-muted: #64748b;
-  --inx-color-border: #e2e8f0;
+  --inx-color-border: #d8e0ea;
   --inx-color-on-primary: #ffffff;
+
+  /* Semantic */
   --inx-color-danger: #b91c1c;
   --inx-color-danger-soft: #fef2f2;
   --inx-color-success: #15803d;
@@ -22,15 +25,33 @@
   --inx-color-warning-soft: #fefce8;
   --inx-color-info: #0369a1;
   --inx-color-info-soft: #eff6ff;
+  --inx-color-purple: #6d28d9;
+  --inx-color-purple-soft: #f5f3ff;
+
+  /* Derived surfaces — stay coherent when tenant theme overrides primaries */
+  --inx-color-field-border: color-mix(in srgb, var(--inx-color-border) 40%, var(--inx-color-muted));
+  --inx-color-table-header-bg: color-mix(in srgb, var(--inx-color-primary) 92%, var(--inx-color-accent));
+  --inx-color-table-header-fg: var(--inx-color-on-primary);
+  --inx-color-table-row-hover: color-mix(in srgb, var(--inx-color-accent) 7%, var(--inx-color-surface));
+  --inx-color-table-row-alt: color-mix(in srgb, var(--inx-color-background) 55%, var(--inx-color-surface));
+  --inx-color-sidebar-bg: color-mix(in srgb, var(--inx-color-primary) 96%, #020617);
+  --inx-color-sidebar-fg: color-mix(in srgb, var(--inx-color-on-primary) 82%, transparent);
+  --inx-color-sidebar-muted: color-mix(in srgb, var(--inx-color-on-primary) 48%, transparent);
+  --inx-color-sidebar-active-bg: color-mix(in srgb, var(--inx-color-accent) 28%, transparent);
+  --inx-color-sidebar-hover-bg: color-mix(in srgb, var(--inx-color-on-primary) 8%, transparent);
+  --inx-color-kpi-accent: var(--inx-color-accent);
+
+  --inx-field-height: 2.5rem;
   --inx-font-family: 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
   --inx-font-size: 14px;
   --inx-radius: 10px;
   --inx-radius-sm: 8px;
   --inx-radius-lg: 14px;
-  --inx-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --inx-shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
-  --inx-sidebar-width: 260px;
-  --inx-header-height: 56px;
+  --inx-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --inx-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --inx-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.1);
+  --inx-sidebar-width: 268px;
+  --inx-header-height: 58px;
   --inx-space-1: 0.25rem;
   --inx-space-2: 0.5rem;
   --inx-space-3: 0.75rem;
@@ -82,21 +103,23 @@ textarea {
   margin: 0;
 }
 .inx-page-title {
-  font-size: 1.5rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
   line-height: 1.25;
   margin: 0;
+  color: var(--inx-color-text);
 }
 .inx-section-title {
   font-size: 1.05rem;
-  font-weight: 600;
+  font-weight: 650;
   margin: 0;
 }
 .inx-card-title {
   font-size: 0.95rem;
-  font-weight: 600;
+  font-weight: 650;
   margin: 0;
+  letter-spacing: -0.01em;
 }
 .inx-body {
   font-size: 0.925rem;
@@ -115,14 +138,28 @@ textarea {
 .inx-label {
   display: block;
   font-size: 0.8125rem;
-  font-weight: 550;
+  font-weight: 600;
   color: var(--inx-color-text);
   margin-bottom: 0.35rem;
+}
+.inx-label span[aria-hidden] {
+  color: var(--inx-color-danger);
 }
 .inx-error-text {
   color: var(--inx-color-danger);
   font-size: 0.75rem;
   margin-top: 0.35rem;
+}
+.inx-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--inx-color-secondary);
+  background: color-mix(in srgb, var(--inx-color-background) 80%, white);
+  border: 1px solid var(--inx-color-border);
+  border-radius: 6px;
+  padding: 0.15rem 0.4rem;
 }
 
 /* ——— Buttons ——— */
@@ -130,15 +167,15 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.4rem;
-  border-radius: var(--inx-radius-sm);
+  gap: 0.45rem;
   border: 1px solid transparent;
-  padding: 0.55rem 0.95rem;
+  border-radius: var(--inx-radius-sm);
+  padding: 0.55rem 1rem;
   font-size: 0.875rem;
-  font-weight: 550;
+  font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
   white-space: nowrap;
 }
 .inx-btn:disabled {
@@ -148,21 +185,31 @@ textarea {
 .inx-btn--primary {
   background: var(--inx-color-primary);
   color: var(--inx-color-on-primary);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--inx-color-primary) 35%, transparent);
 }
 .inx-btn--primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--inx-color-primary) 88%, white);
+}
+.inx-btn--accent {
+  background: var(--inx-color-accent);
+  color: var(--inx-color-on-primary);
+}
+.inx-btn--accent:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--inx-color-accent) 88%, black);
 }
 .inx-btn--secondary {
   background: var(--inx-color-surface);
   color: var(--inx-color-text);
-  border-color: var(--inx-color-border);
+  border-color: var(--inx-color-field-border);
+  box-shadow: var(--inx-shadow-sm);
 }
 .inx-btn--secondary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--inx-color-background) 70%, white);
+  border-color: color-mix(in srgb, var(--inx-color-accent) 40%, var(--inx-color-border));
+  background: color-mix(in srgb, var(--inx-color-accent) 4%, white);
 }
 .inx-btn--ghost {
   background: transparent;
-  color: var(--inx-color-text);
+  color: var(--inx-color-secondary);
 }
 .inx-btn--ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--inx-color-text) 6%, transparent);
@@ -171,27 +218,26 @@ textarea {
   background: var(--inx-color-danger);
   color: #fff;
 }
-.inx-btn--accent {
-  background: var(--inx-color-accent);
-  color: #fff;
+.inx-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--inx-color-danger) 88%, black);
 }
 .inx-btn--sm {
-  padding: 0.35rem 0.65rem;
-  font-size: 0.8125rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
 }
 .inx-btn--lg {
-  padding: 0.7rem 1.15rem;
+  padding: 0.7rem 1.2rem;
   font-size: 0.95rem;
 }
 .inx-btn--block {
   width: 100%;
 }
 .inx-btn__spinner {
-  width: 1rem;
-  height: 1rem;
+  width: 0.95rem;
+  height: 0.95rem;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  border-radius: 999px;
+  border-radius: 50%;
   animation: inx-spin 0.7s linear infinite;
 }
 
@@ -211,12 +257,26 @@ textarea {
 .inx-select,
 .inx-textarea {
   width: 100%;
-  border: 1px solid var(--inx-color-border);
+  min-height: var(--inx-field-height);
+  border: 1px solid var(--inx-color-field-border);
   border-radius: var(--inx-radius-sm);
   background: var(--inx-color-surface);
   color: var(--inx-color-text);
   padding: 0.6rem 0.75rem;
+  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.04);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.inx-textarea {
+  min-height: calc(var(--inx-field-height) * 2);
+}
+.inx-select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 1.05rem) calc(50% + 1px), calc(100% - 0.7rem) calc(50% + 1px);
+  background-size: 0.35rem 0.35rem, 0.35rem 0.35rem;
+  background-repeat: no-repeat;
 }
 .inx-input::placeholder,
 .inx-textarea::placeholder {
@@ -225,7 +285,7 @@ textarea {
 .inx-input:hover,
 .inx-select:hover,
 .inx-textarea:hover {
-  border-color: color-mix(in srgb, var(--inx-color-muted) 55%, var(--inx-color-border));
+  border-color: color-mix(in srgb, var(--inx-color-muted) 75%, var(--inx-color-border));
 }
 .inx-input:focus,
 .inx-select:focus,
@@ -244,6 +304,32 @@ textarea {
 .inx-textarea:disabled {
   background: color-mix(in srgb, var(--inx-color-background) 80%, white);
   cursor: not-allowed;
+}
+.inx-checkbox,
+.inx-radio {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--inx-color-accent);
+  cursor: pointer;
+}
+.inx-checkbox:disabled,
+.inx-radio:disabled {
+  cursor: not-allowed;
+}
+.inx-choice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  border: 1px solid var(--inx-color-border);
+  border-radius: var(--inx-radius-sm);
+  background: var(--inx-color-surface);
+  padding: 0.55rem 0.7rem;
+}
+.inx-choice:hover {
+  border-color: var(--inx-color-field-border);
+}
+.inx-choice--disabled {
+  background: color-mix(in srgb, var(--inx-color-background) 70%, white);
 }
 .inx-input-affix {
   position: relative;
@@ -282,11 +368,17 @@ textarea {
   border-color: color-mix(in srgb, var(--inx-color-accent) 35%, var(--inx-color-border));
   box-shadow: var(--inx-shadow-md);
 }
+.inx-card--accent {
+  border-top: 3px solid var(--inx-color-accent);
+}
 .inx-card__body {
   padding: 1.15rem 1.25rem;
 }
 .inx-card__header {
   padding: 1rem 1.25rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
 }
 .inx-card__footer {
   padding: 0 1.25rem 1.15rem;
@@ -298,36 +390,48 @@ textarea {
   align-items: center;
   gap: 0.3rem;
   border-radius: 999px;
-  padding: 0.15rem 0.55rem;
-  font-size: 0.7rem;
-  font-weight: 650;
-  letter-spacing: 0.02em;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   border: 1px solid transparent;
+  line-height: 1.3;
 }
 .inx-badge--neutral {
   background: color-mix(in srgb, var(--inx-color-muted) 12%, white);
   color: var(--inx-color-secondary);
+  border-color: color-mix(in srgb, var(--inx-color-muted) 18%, white);
 }
 .inx-badge--info {
   background: var(--inx-color-info-soft);
   color: var(--inx-color-info);
+  border-color: color-mix(in srgb, var(--inx-color-info) 18%, white);
 }
 .inx-badge--success {
   background: var(--inx-color-success-soft);
   color: var(--inx-color-success);
+  border-color: color-mix(in srgb, var(--inx-color-success) 18%, white);
 }
 .inx-badge--warning {
   background: var(--inx-color-warning-soft);
   color: var(--inx-color-warning);
+  border-color: color-mix(in srgb, var(--inx-color-warning) 18%, white);
 }
 .inx-badge--danger {
   background: var(--inx-color-danger-soft);
   color: var(--inx-color-danger);
+  border-color: color-mix(in srgb, var(--inx-color-danger) 18%, white);
 }
 .inx-badge--accent {
   background: color-mix(in srgb, var(--inx-color-accent) 14%, white);
   color: var(--inx-color-accent);
+  border-color: color-mix(in srgb, var(--inx-color-accent) 22%, white);
+}
+.inx-badge--purple {
+  background: var(--inx-color-purple-soft);
+  color: var(--inx-color-purple);
+  border-color: color-mix(in srgb, var(--inx-color-purple) 18%, white);
 }
 
 /* ——— Alert ——— */
@@ -364,6 +468,7 @@ textarea {
   border: 1px solid var(--inx-color-border);
   border-radius: var(--inx-radius);
   background: var(--inx-color-surface);
+  box-shadow: var(--inx-shadow-sm);
 }
 .inx-table {
   width: 100%;
@@ -372,27 +477,44 @@ textarea {
 }
 .inx-table th {
   text-align: left;
-  font-size: 0.72rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--inx-color-muted);
-  background: color-mix(in srgb, var(--inx-color-background) 75%, white);
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid var(--inx-color-border);
+  color: var(--inx-color-table-header-fg);
+  background: var(--inx-color-table-header-bg);
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--inx-color-primary) 70%, black);
   white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.inx-table th:first-child {
+  border-top-left-radius: calc(var(--inx-radius) - 1px);
+}
+.inx-table th:last-child {
+  border-top-right-radius: calc(var(--inx-radius) - 1px);
 }
 .inx-table td {
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1rem;
   border-bottom: 1px solid var(--inx-color-border);
   font-size: 0.875rem;
   vertical-align: middle;
+}
+.inx-table tbody tr:nth-child(even) td {
+  background: var(--inx-color-table-row-alt);
 }
 .inx-table tr:last-child td {
   border-bottom: 0;
 }
 .inx-table tbody tr:hover td {
-  background: color-mix(in srgb, var(--inx-color-accent) 4%, transparent);
+  background: var(--inx-color-table-row-hover);
+}
+.inx-table td.inx-num,
+.inx-table th.inx-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ——— Shell ——— */
@@ -403,17 +525,18 @@ textarea {
   background: var(--inx-color-background);
 }
 .inx-app--collapsed {
-  grid-template-columns: 72px 1fr;
+  grid-template-columns: 76px 1fr;
 }
 .inx-sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
-  background: var(--inx-color-surface);
-  border-right: 1px solid var(--inx-color-border);
+  background: var(--inx-color-sidebar-bg);
+  border-right: 1px solid color-mix(in srgb, var(--inx-color-primary) 70%, black);
   display: flex;
   flex-direction: column;
   z-index: 30;
+  color: var(--inx-color-sidebar-fg);
 }
 .inx-sidebar__brand {
   height: var(--inx-header-height);
@@ -421,14 +544,17 @@ textarea {
   align-items: center;
   gap: 0.7rem;
   padding: 0 1rem;
-  border-bottom: 1px solid var(--inx-color-border);
+  border-bottom: 1px solid color-mix(in srgb, var(--inx-color-on-primary) 12%, transparent);
+}
+.inx-sidebar__brand .inx-caption {
+  color: var(--inx-color-sidebar-muted);
 }
 .inx-sidebar__logo {
   width: 2rem;
   height: 2rem;
   border-radius: var(--inx-radius-sm);
   object-fit: contain;
-  background: color-mix(in srgb, var(--inx-color-primary) 8%, white);
+  background: color-mix(in srgb, var(--inx-color-on-primary) 12%, transparent);
 }
 .inx-sidebar__logo-fallback {
   width: 2rem;
@@ -436,7 +562,7 @@ textarea {
   border-radius: var(--inx-radius-sm);
   display: grid;
   place-items: center;
-  background: var(--inx-color-primary);
+  background: var(--inx-color-accent);
   color: var(--inx-color-on-primary);
   font-size: 0.7rem;
   font-weight: 700;
@@ -445,38 +571,42 @@ textarea {
   flex: 1;
   overflow: auto;
   padding: 0.85rem 0.65rem 1rem;
+  scrollbar-width: thin;
 }
 .inx-nav-group {
-  margin-bottom: 1rem;
+  margin-bottom: 1.1rem;
 }
 .inx-nav-group__label {
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--inx-color-muted);
-  padding: 0.35rem 0.7rem 0.45rem;
+  color: var(--inx-color-sidebar-muted);
+  padding: 0.35rem 0.75rem 0.5rem;
 }
 .inx-nav-link {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  padding: 0.55rem 0.7rem;
+  padding: 0.55rem 0.75rem;
   border-radius: var(--inx-radius-sm);
-  color: var(--inx-color-text);
+  color: var(--inx-color-sidebar-fg);
   text-decoration: none;
   font-size: 0.875rem;
   font-weight: 500;
   margin-bottom: 0.15rem;
-  transition: background 0.15s ease, color 0.15s ease;
+  border-left: 3px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .inx-nav-link:hover {
-  background: color-mix(in srgb, var(--inx-color-text) 5%, transparent);
+  background: var(--inx-color-sidebar-hover-bg);
+  color: var(--inx-color-on-primary);
 }
 .inx-nav-link--active {
-  background: color-mix(in srgb, var(--inx-color-primary) 12%, transparent);
-  color: var(--inx-color-primary);
-  font-weight: 600;
+  background: var(--inx-color-sidebar-active-bg);
+  color: var(--inx-color-on-primary);
+  font-weight: 650;
+  border-left-color: var(--inx-color-accent);
 }
 .inx-nav-link svg {
   width: 1.05rem;
@@ -492,21 +622,22 @@ textarea {
 }
 .inx-topbar {
   height: var(--inx-header-height);
-  background: color-mix(in srgb, var(--inx-color-surface) 92%, transparent);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--inx-color-surface) 94%, transparent);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--inx-color-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0 1.25rem;
+  padding: 0 1.35rem;
   position: sticky;
   top: 0;
   z-index: 20;
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--inx-color-border) 60%, transparent);
 }
 .inx-content {
-  padding: 1.35rem 1.5rem 2.5rem;
-  max-width: 1280px;
+  padding: 1.5rem 1.6rem 2.75rem;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
 }
@@ -518,19 +649,43 @@ textarea {
   align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
-  margin-bottom: 1.35rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.15rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--inx-color-border) 80%, transparent);
+}
+.inx-page-header__main {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  min-width: 0;
+}
+.inx-page-header__icon {
+  width: 2.65rem;
+  height: 2.65rem;
+  border-radius: var(--inx-radius);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--inx-color-accent) 14%, white);
+  color: var(--inx-color-accent);
+  border: 1px solid color-mix(in srgb, var(--inx-color-accent) 22%, white);
+}
+.inx-page-header__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .inx-breadcrumb {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
   align-items: center;
-  margin-bottom: 0.4rem;
+  margin-bottom: 0.45rem;
 }
 .inx-breadcrumb a {
   color: var(--inx-color-muted);
   text-decoration: none;
   font-size: 0.8rem;
+  font-weight: 500;
 }
 .inx-breadcrumb a:hover {
   color: var(--inx-color-accent);
@@ -543,21 +698,81 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  align-items: center;
+}
+
+/* ——— KPI strip ——— */
+.inx-kpi-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin-bottom: 1.35rem;
+}
+.inx-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  position: relative;
+}
+.inx-metric__value {
+  font-size: 1.7rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  color: var(--inx-color-text);
+}
+.inx-metric__label {
+  color: var(--inx-color-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.inx-card--metric {
+  position: relative;
+  overflow: hidden;
+}
+.inx-card--metric::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--inx-kpi-tone, var(--inx-color-kpi-accent));
+}
+.inx-card--metric .inx-card__body {
+  padding: 1rem 1.15rem 1.1rem 1.25rem;
+}
+.inx-metric--success {
+  --inx-kpi-tone: var(--inx-color-success);
+}
+.inx-metric--info {
+  --inx-kpi-tone: var(--inx-color-info);
+}
+.inx-metric--warning {
+  --inx-kpi-tone: var(--inx-color-warning);
+}
+.inx-metric--accent {
+  --inx-kpi-tone: var(--inx-color-accent);
+}
+.inx-metric--purple {
+  --inx-kpi-tone: var(--inx-color-purple);
 }
 
 /* ——— Empty / loading ——— */
 .inx-empty {
   text-align: center;
-  padding: 2.5rem 1.5rem;
-  border: 1px dashed var(--inx-color-border);
+  padding: 2.75rem 1.5rem;
+  border: 1px dashed color-mix(in srgb, var(--inx-color-border) 80%, var(--inx-color-muted));
   border-radius: var(--inx-radius);
-  background: color-mix(in srgb, var(--inx-color-surface) 70%, transparent);
+  background: color-mix(in srgb, var(--inx-color-surface) 85%, var(--inx-color-background));
 }
 .inx-empty__icon {
-  width: 2.5rem;
-  height: 2.5rem;
-  margin: 0 auto 0.75rem;
-  color: var(--inx-color-muted);
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 auto 0.85rem;
+  color: var(--inx-color-accent);
+  opacity: 0.75;
 }
 .inx-skeleton {
   background: linear-gradient(
@@ -583,7 +798,7 @@ textarea {
 .inx-dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(11, 31, 58, 0.48);
   display: grid;
   place-items: center;
   padding: 1rem;
@@ -595,7 +810,7 @@ textarea {
   background: var(--inx-color-surface);
   border-radius: var(--inx-radius-lg);
   border: 1px solid var(--inx-color-border);
-  box-shadow: var(--inx-shadow-md);
+  box-shadow: var(--inx-shadow-lg);
   padding: 1.25rem;
   animation: inx-pop 0.18s ease;
 }
@@ -652,9 +867,9 @@ textarea {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(900px 500px at 12% -10%, color-mix(in srgb, var(--inx-color-accent) 16%, transparent), transparent 60%),
-    radial-gradient(800px 480px at 100% 0%, color-mix(in srgb, var(--inx-color-primary) 10%, transparent), transparent 55%),
-    linear-gradient(160deg, var(--inx-color-background), color-mix(in srgb, var(--inx-color-primary) 5%, var(--inx-color-background)));
+    radial-gradient(900px 500px at 12% -10%, color-mix(in srgb, var(--inx-color-accent) 18%, transparent), transparent 60%),
+    radial-gradient(800px 480px at 100% 0%, color-mix(in srgb, var(--inx-color-primary) 14%, transparent), transparent 55%),
+    linear-gradient(160deg, var(--inx-color-background), color-mix(in srgb, var(--inx-color-primary) 8%, var(--inx-color-background)));
   background-size: cover;
   background-position: center;
 }
@@ -668,24 +883,8 @@ textarea {
   margin-bottom: 1.25rem;
 }
 .inx-login__card {
-  padding: 1.5rem;
-}
-
-/* ——— Metric ——— */
-.inx-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-.inx-metric__value {
-  font-size: 1.65rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-.inx-metric__label {
-  color: var(--inx-color-muted);
-  font-size: 0.8rem;
-  font-weight: 550;
+  padding: 1.6rem;
+  box-shadow: var(--inx-shadow-lg);
 }
 
 /* ——— Theme preview ——— */
@@ -732,7 +931,7 @@ textarea {
   background: transparent;
   padding: 0.7rem 0.9rem;
   color: var(--inx-color-muted);
-  font-weight: 550;
+  font-weight: 600;
   cursor: pointer;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -740,7 +939,7 @@ textarea {
 }
 .inx-tab--active {
   color: var(--inx-color-primary);
-  border-bottom-color: var(--inx-color-primary);
+  border-bottom-color: var(--inx-color-accent);
 }
 
 /* ——— Menu ——— */
@@ -779,6 +978,14 @@ textarea {
   margin: 0.35rem 0;
 }
 
+.inx-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+.inx-panel-gap {
+  margin-top: 1.25rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -800,7 +1007,7 @@ textarea {
     position: fixed;
     left: 0;
     transform: translateX(-105%);
-    width: min(280px, 86vw);
+    width: min(288px, 86vw);
     transition: transform 0.2s ease;
   }
   .inx-sidebar--open {
@@ -809,7 +1016,10 @@ textarea {
   .inx-sidebar-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(15, 23, 42, 0.4);
+    background: rgba(11, 31, 58, 0.45);
     z-index: 25;
+  }
+  .inx-content {
+    padding: 1.15rem 1rem 2rem;
   }
 }

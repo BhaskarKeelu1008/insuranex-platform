@@ -150,10 +150,12 @@ export function themeToCssVariables(theme: TenantTheme): Record<string, string> 
     '--inx-radius': `${theme.shape.borderRadius}px`,
     '--inx-radius-sm': `${Math.max(4, theme.shape.borderRadius - 2)}px`,
     '--inx-radius-lg': `${theme.shape.borderRadius + 4}px`,
-    '--inx-shadow-sm': '0 1px 2px rgba(15, 23, 42, 0.06)',
-    '--inx-shadow-md': '0 8px 24px rgba(15, 23, 42, 0.08)',
-    '--inx-sidebar-width': '260px',
-    '--inx-header-height': '56px',
+    '--inx-shadow-sm': '0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04)',
+    '--inx-shadow-md': '0 4px 16px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05)',
+    '--inx-sidebar-width': '268px',
+    '--inx-header-height': '58px',
+    '--inx-color-purple': '#6d28d9',
+    '--inx-color-purple-soft': '#f5f3ff',
   };
 }
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ShieldCheck } from 'lucide-react';
 import { Alert, Button, DataTable, EmptyState, StatusBadge } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
@@ -46,6 +47,7 @@ export function PoliciesListPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<ShieldCheck />}
         title={t('policies.title')}
         description={t('policies.description')}
         breadcrumbs={[{ label: t('nav.policies') }]}
@@ -58,10 +60,12 @@ export function PoliciesListPage() {
 
       <div style={{ marginBottom: '1rem', display: 'flex', gap: 8 }}>
         <input
+          className="inx-input"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={t('policies.search')}
-          style={{ padding: '0.5rem', minWidth: 280 }}
+          aria-label={t('policies.search')}
+          style={{ width: 'auto', minWidth: 280 }}
         />
         <Button variant="secondary" onClick={() => void load()}>
           {t('common.search')}

@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
+import { Shield } from 'lucide-react';
 import { Alert, Button, Card, DataTable, EmptyState, StatusBadge, TextInput, useToast } from '@insuranex/ui';
 
 import { apiFetch } from '../api/client';
@@ -92,6 +93,7 @@ export function RolesPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<Shield />}
         title={t('roles.title')}
         description={t('roles.description')}
         breadcrumbs={[{ label: t('nav.security') }, { label: t('roles.title') }]}
@@ -145,6 +147,7 @@ export function RolesPage() {
                     return (
                       <label key={p.id} className="inx-secondary" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                         <input
+                          className="inx-checkbox"
                           type="checkbox"
                           checked={checked}
                           onChange={(e) => {

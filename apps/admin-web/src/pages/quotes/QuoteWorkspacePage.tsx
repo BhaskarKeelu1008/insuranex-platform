@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, Button, Card, StatusBadge } from '@insuranex/ui';
+import { Alert, Button, Card, StatusBadge, TextInput } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -368,20 +368,17 @@ export function QuoteWorkspacePage() {
 
         <Card>
           <h3 style={{ marginTop: 0 }}>{t('quotes.customer')}</h3>
-          <label style={{ display: 'block', maxWidth: 420 }}>
-            <div style={{ marginBottom: 4 }}>{t('quotes.customerName')}</div>
-            <input
+          <div style={{ maxWidth: 420 }}>
+            <TextInput
+              id="quote-customer-name"
+              label={t('quotes.customerName')}
+              required
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem' }}
               disabled={!actions.saveDraft}
+              error={fieldErrors['customer.displayName']}
             />
-            {fieldErrors['customer.displayName'] ? (
-              <div style={{ color: 'var(--inx-danger, #b42318)', marginTop: 4 }}>
-                {fieldErrors['customer.displayName']}
-              </div>
-            ) : null}
-          </label>
+          </div>
         </Card>
 
         <Card>
@@ -402,39 +399,32 @@ export function QuoteWorkspacePage() {
                 {riskFields
                   .filter((f) => !f.riskTypeCode || f.riskTypeCode === risk.riskTypeCode)
                   .map((field) => (
-                    <label key={`${risk.id}-${field.fieldCode}`}>
-                      <div style={{ marginBottom: 4 }}>
-                        {t(field.labelKey)}
-                        {field.required ? ' *' : ''}
-                      </div>
-                      <input
-                        value={String(riskFieldValues[risk.id]?.[field.fieldCode] ?? '')}
-                        onChange={(e) =>
-                          setRiskFieldValues((prev) => ({
-                            ...prev,
-                            [risk.id]: {
-                              ...(prev[risk.id] ?? {}),
-                              [field.fieldCode]:
-                                field.technicalType === 'NUMBER' ||
-                                field.technicalType === 'INTEGER' ||
-                                field.technicalType === 'DECIMAL' ||
-                                field.technicalType === 'CURRENCY'
-                                  ? e.target.value === ''
-                                    ? ''
-                                    : Number(e.target.value)
-                                  : e.target.value,
-                            },
-                          }))
-                        }
-                        disabled={!actions.saveDraft || field.readOnly}
-                        style={{ width: '100%', padding: '0.5rem' }}
-                      />
-                      {fieldErrors[field.fieldCode] ? (
-                        <div style={{ color: 'var(--inx-danger, #b42318)', marginTop: 4 }}>
-                          {fieldErrors[field.fieldCode]}
-                        </div>
-                      ) : null}
-                    </label>
+                    <TextInput
+                      key={`${risk.id}-${field.fieldCode}`}
+                      id={`risk-${risk.id}-${field.fieldCode}`}
+                      label={t(field.labelKey)}
+                      required={field.required}
+                      value={String(riskFieldValues[risk.id]?.[field.fieldCode] ?? '')}
+                      onChange={(e) =>
+                        setRiskFieldValues((prev) => ({
+                          ...prev,
+                          [risk.id]: {
+                            ...(prev[risk.id] ?? {}),
+                            [field.fieldCode]:
+                              field.technicalType === 'NUMBER' ||
+                              field.technicalType === 'INTEGER' ||
+                              field.technicalType === 'DECIMAL' ||
+                              field.technicalType === 'CURRENCY'
+                                ? e.target.value === ''
+                                  ? ''
+                                  : Number(e.target.value)
+                                : e.target.value,
+                          },
+                        }))
+                      }
+                      disabled={!actions.saveDraft || field.readOnly}
+                      error={fieldErrors[field.fieldCode]}
+                    />
                   ))}
               </div>
             </div>
@@ -445,8 +435,17 @@ export function QuoteWorkspacePage() {
           <h3 style={{ marginTop: 0 }}>{t('quotes.covers')}</h3>
           <div style={{ display: 'grid', gap: 8 }}>
             {detail.covers.map((cover) => (
-              <label key={cover.coverCode} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <label
+                key={cover.coverCode}
+                className={[
+                  'inx-choice',
+                  cover.mandatory || !actions.saveDraft ? 'inx-choice--disabled' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+              >
                 <input
+                  className="inx-checkbox"
                   type="checkbox"
                   checked={coverSelected[cover.coverCode] ?? cover.selected}
                   disabled={cover.mandatory || !actions.saveDraft}
@@ -472,28 +471,21 @@ export function QuoteWorkspacePage() {
             <h3 style={{ marginTop: 0 }}>{t('quotes.additional')}</h3>
             <div style={{ display: 'grid', gap: '0.75rem', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
               {productFields.map((field) => (
-                <label key={field.fieldCode}>
-                  <div style={{ marginBottom: 4 }}>
-                    {t(field.labelKey)}
-                    {field.required ? ' *' : ''}
-                  </div>
-                  <input
-                    value={String(fieldValues[field.fieldCode] ?? '')}
-                    onChange={(e) =>
-                      setFieldValues((prev) => ({
-                        ...prev,
-                        [field.fieldCode]: e.target.value,
-                      }))
-                    }
-                    disabled={!actions.saveDraft || field.readOnly}
-                    style={{ width: '100%', padding: '0.5rem' }}
-                  />
-                  {fieldErrors[field.fieldCode] ? (
-                    <div style={{ color: 'var(--inx-danger, #b42318)', marginTop: 4 }}>
-                      {fieldErrors[field.fieldCode]}
-                    </div>
-                  ) : null}
-                </label>
+                <TextInput
+                  key={field.fieldCode}
+                  id={`product-field-${field.fieldCode}`}
+                  label={t(field.labelKey)}
+                  required={field.required}
+                  value={String(fieldValues[field.fieldCode] ?? '')}
+                  onChange={(e) =>
+                    setFieldValues((prev) => ({
+                      ...prev,
+                      [field.fieldCode]: e.target.value,
+                    }))
+                  }
+                  disabled={!actions.saveDraft || field.readOnly}
+                  error={fieldErrors[field.fieldCode]}
+                />
               ))}
             </div>
           </Card>

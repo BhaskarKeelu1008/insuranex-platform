@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card } from '@insuranex/ui';
+import { FilePlus2 } from 'lucide-react';
+import { Alert, Button, Card, TextInput, TextSelect } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
 import { StudioPageHeader } from '../../components/StudioPageHeader';
@@ -83,6 +84,7 @@ export function QuoteNewPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<FilePlus2 />}
         title={t('quotes.new.title')}
         description={t('quotes.new.description')}
         breadcrumbs={[
@@ -99,56 +101,51 @@ export function QuoteNewPage() {
 
       <Card>
         <div style={{ display: 'grid', gap: '1rem', maxWidth: 560 }}>
-          <label>
-            <div style={{ marginBottom: 4 }}>{t('quotes.selectProduct')}</div>
-            <select
-              value={productId}
-              onChange={(e) => setProductId(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem' }}
-            >
-              {products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {t(p.nameKey)} ({p.code})
-                </option>
-              ))}
-            </select>
-          </label>
+          <TextSelect
+            id="quote-product"
+            label={t('quotes.selectProduct')}
+            required
+            value={productId}
+            onChange={(e) => setProductId(e.target.value)}
+          >
+            {products.map((p) => (
+              <option key={p.id} value={p.id}>
+                {t(p.nameKey)} ({p.code})
+              </option>
+            ))}
+          </TextSelect>
 
-          <label>
-            <div style={{ marginBottom: 4 }}>{t('quotes.customerName')}</div>
-            <input
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem' }}
-            />
-          </label>
+          <TextInput
+            id="quote-customer-name"
+            label={t('quotes.customerName')}
+            required
+            value={customerName}
+            placeholder={t('quotes.customerName')}
+            onChange={(e) => setCustomerName(e.target.value)}
+          />
 
-          <label>
-            <div style={{ marginBottom: 4 }}>{t('common.type')}</div>
-            <select
-              value={partyType}
-              onChange={(e) => setPartyType(e.target.value as 'INDIVIDUAL' | 'ORGANIZATION')}
-              style={{ width: '100%', padding: '0.5rem' }}
-            >
-              <option value="INDIVIDUAL">{t('quotes.party.INDIVIDUAL')}</option>
-              <option value="ORGANIZATION">{t('quotes.party.ORGANIZATION')}</option>
-            </select>
-          </label>
+          <TextSelect
+            id="quote-party-type"
+            label={t('common.type')}
+            value={partyType}
+            onChange={(e) => setPartyType(e.target.value as 'INDIVIDUAL' | 'ORGANIZATION')}
+          >
+            <option value="INDIVIDUAL">{t('quotes.party.INDIVIDUAL')}</option>
+            <option value="ORGANIZATION">{t('quotes.party.ORGANIZATION')}</option>
+          </TextSelect>
 
-          <label>
-            <div style={{ marginBottom: 4 }}>{t('quotes.currency')}</div>
-            <select
-              value={currencyCode}
-              onChange={(e) => setCurrencyCode(e.target.value)}
-              style={{ width: '100%', padding: '0.5rem' }}
-            >
-              {(selected?.supportedCurrencies ?? [currencyCode || 'USD']).map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </label>
+          <TextSelect
+            id="quote-currency"
+            label={t('quotes.currency')}
+            value={currencyCode}
+            onChange={(e) => setCurrencyCode(e.target.value)}
+          >
+            {(selected?.supportedCurrencies ?? [currencyCode || 'USD']).map((code) => (
+              <option key={code} value={code}>
+                {code}
+              </option>
+            ))}
+          </TextSelect>
 
           <div>
             <Button onClick={() => void onCreate()} disabled={saving}>

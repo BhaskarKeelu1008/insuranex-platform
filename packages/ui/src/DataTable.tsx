@@ -6,6 +6,7 @@ export type Column<T> = {
   align?: 'left' | 'right' | 'center';
   render: (row: T) => ReactNode;
   width?: string;
+  numeric?: boolean;
 };
 
 export function DataTable<T extends { id?: string }>({
@@ -23,7 +24,7 @@ export function DataTable<T extends { id?: string }>({
 }) {
   if (loading) {
     return (
-      <div className="inx-table-wrap" style={{ padding: '1rem' }}>
+      <div className="inx-table-wrap" style={{ padding: '1rem' }} aria-busy="true">
         <div className="inx-skeleton" style={{ height: 16, marginBottom: 10 }} />
         <div className="inx-skeleton" style={{ height: 16, marginBottom: 10, width: '92%' }} />
         <div className="inx-skeleton" style={{ height: 16, marginBottom: 10, width: '88%' }} />
@@ -42,7 +43,14 @@ export function DataTable<T extends { id?: string }>({
         <thead>
           <tr>
             {columns.map((col) => (
-              <th key={col.key} style={{ textAlign: col.align ?? 'left', width: col.width }}>
+              <th
+                key={col.key}
+                className={col.numeric || col.align === 'right' ? 'inx-num' : undefined}
+                style={{
+                  textAlign: col.align ?? (col.numeric ? 'right' : 'left'),
+                  width: col.width,
+                }}
+              >
                 {col.header}
               </th>
             ))}
@@ -52,7 +60,11 @@ export function DataTable<T extends { id?: string }>({
           {rows.map((row, index) => (
             <tr key={rowKey?.(row, index) ?? row.id ?? String(index)}>
               {columns.map((col) => (
-                <td key={col.key} style={{ textAlign: col.align ?? 'left' }}>
+                <td
+                  key={col.key}
+                  className={col.numeric || col.align === 'right' ? 'inx-num' : undefined}
+                  style={{ textAlign: col.align ?? (col.numeric ? 'right' : 'left') }}
+                >
                   {col.render(row)}
                 </td>
               ))}

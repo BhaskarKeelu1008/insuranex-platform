@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { FileText, Plus } from 'lucide-react';
 import { Alert, Button, DataTable, EmptyState, StatusBadge } from '@insuranex/ui';
 
 import { apiFetch } from '../../api/client';
@@ -45,12 +46,15 @@ export function QuotesListPage() {
   return (
     <div>
       <StudioPageHeader
+        icon={<FileText />}
         title={t('quotes.title')}
         description={t('quotes.description')}
         breadcrumbs={[{ label: t('nav.quotes') }]}
         actions={
           hasPermission('QUOTE:CREATE') ? (
-            <Button onClick={() => navigate('/quotes/new')}>{t('quotes.create')}</Button>
+            <Button leftIcon={<Plus size={16} />} onClick={() => navigate('/quotes/new')}>
+              {t('quotes.create')}
+            </Button>
           ) : null
         }
       />
